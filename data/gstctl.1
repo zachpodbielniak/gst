@@ -71,10 +71,9 @@ Print the help with every command and examples.
 Options may come before or after the command;
 .B \-\-
 ends them. After
-.B call
-and
-.B keys
-every word belongs to the command.
+.BR call ", " keys ", " send ", " title " and " clipboard
+every word belongs to the command; only the flags a command knows are
+flags, any other \-\-word is text.
 .SH COMMANDS
 .TP
 .BR list " [\-\-names]"

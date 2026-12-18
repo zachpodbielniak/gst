@@ -49,7 +49,7 @@ Name a terminal to address it as =gstctl -i build=: =control.name: build= in its
 | =--license=         | Print the license (AGPL-3.0-or-later)                                  |
 | =-h, --help=        | Help, with the commands and examples                                   |
 
-Options may come before or after the command; =--= ends them. After =call= every word is the command's own, and after =keys= every word is a key (put gstctl's options before those). Command flags (=--enter=, =--limit N=, …) come after the command; =--= among them makes the rest text (=gstctl send -- --version=).
+Options may come before or after the command; =--= ends them. After =call=, =keys=, =send=, =title= and =clipboard= the words are the command's own: =gstctl send ls -a --enter= types =ls -a= (put gstctl's options before those commands). Only the flags a command knows (=--enter=, =--paste=, =--wait=, =--attrs=, =--limit N=, …) are flags; any other =--word= is text, so =gstctl send git commit --amend --enter= types =git commit --amend=. =--= among the command's words makes the rest text (=gstctl send -- --enter=).
 
 * Commands
 :PROPERTIES:

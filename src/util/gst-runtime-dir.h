@@ -68,7 +68,8 @@ gst_runtime_dir_remove_tree(
  *
  * Removes the process directories in @base whose owner is gone: their
  * `lock` file is not locked, or (an owner that died while creating it)
- * they have no `lock` file and are older than a minute. Entries that do
+ * they have no `lock` file; either way only once the directory is older
+ * than a minute (a fresh one may be between its creation and its lock). Entries that do
  * not look like process directories and this process's own directory are
  * left alone.
  *

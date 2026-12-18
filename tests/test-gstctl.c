@@ -19,7 +19,10 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <termios.h>
+
 #include "core/gst-terminal.h"
+#include "core/gst-pty.h"
 #include "module/gst-module-manager.h"
 #include "control/gst-control.h"
 
@@ -111,6 +114,17 @@ gstctl(
 
 	proc = start_gstctl(run, args);
 	pump_until(&run->done);
+}
+
+static void
+on_pty_data(
+	GstPty   *pty,
+	gpointer  data,
+	gulong    len,
+	gpointer  user_data
+){
+	(void)pty;
+	g_byte_array_append((GByteArray *)user_data, (const guint8 *)data, (guint)len);
 }
 
 static void
@@ -253,7 +267,9 @@ test_commands(void)
 	const gchar * const info_json[] = { "-j", "info", NULL };
 	const gchar * const screen[] = { "screen", NULL };
 	const gchar * const set_title[] = { "-i", "ctltest", "title", "two", "words", NULL };
-	const gchar * const title[] = { "title", "-i", "ctltest", NULL };
+	const gchar * const title[] = { "-i", "ctltest", "title", NULL };
+	const gchar * const send_flags[] = { "send", "git", "commit", "--amend", "-a", "--enter",
+		NULL };
 	const gchar * const cell[] = { "call", "term.cell", "row=0", "col=1", NULL };
 	const gchar * const by_socket_fmt[] = { "-S", NULL, "cursor", NULL };
 	const gchar * const unknown[] = { "call", "no.such", NULL };
@@ -329,6 +345,39 @@ test_commands(void)
 	g_assert_cmpint(run.status, ==, 0);
 	g_assert_nonnull(strstr(run.out, "{\"instance\":\"ctltest\",\"result\":\"two words\"}"));
 	run_clear(&run);
+
+	/* send keeps unknown --words and gstctl-like -words as text. */
+	{
+		g_autofree gchar *cat = NULL;
+		g_autoptr(GByteArray) received = NULL;
+		GstPty *pty;
+		struct termios tio;
+		gint64 until;
+
+		cat = g_find_program_in_path("cat");
+		pty = gst_pty_new();
+		g_assert_nonnull(cat);
+		g_assert_true(gst_pty_spawn(pty, cat, NULL, NULL));
+		if (tcgetattr(gst_pty_get_fd(pty), &tio) == 0) {
+			cfmakeraw(&tio);
+			tcsetattr(gst_pty_get_fd(pty), TCSANOW, &tio);
+		}
+		received = g_byte_array_new();
+		g_signal_connect(pty, "data-received", G_CALLBACK(on_pty_data), received);
+		gst_module_manager_set_pty(gst_module_manager_get_default(), pty);
+		gstctl(&run, send_flags);
+		g_assert_cmpint(run.status, ==, 0);
+		g_assert_cmpstr(run.out, ==, "");
+		until = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+		while (received->len < 22 && g_get_monotonic_time() < until) {
+			if (!g_main_context_iteration(NULL, FALSE))
+				g_usleep(1000);
+		}
+		g_assert_cmpmem(received->data, received->len, "git commit --amend -a\r", 22);
+		run_clear(&run);
+		gst_module_manager_set_pty(gst_module_manager_get_default(), NULL);
+		g_object_unref(pty);
+	}
 
 	gstctl(&run, methods);
 	g_assert_nonnull(strstr(run.out, "term.send\n"));

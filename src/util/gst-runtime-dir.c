@@ -148,7 +148,12 @@ process_dir_is_stale(const gchar *path)
 			return FALSE;
 		return ((time(NULL) - st.st_mtime) > GST_RUNTIME_STALE_UNLOCKED_SECONDS);
 	}
-	stale = (flock(fd, LOCK_EX | LOCK_NB) == 0);
+	/*
+	 * A free lock in a young directory may belong to an owner between
+	 * creating the file and locking it: only old ones are stale.
+	 */
+	stale = (flock(fd, LOCK_EX | LOCK_NB) == 0 && g_lstat(path, &st) == 0 &&
+		(time(NULL) - st.st_mtime) > GST_RUNTIME_STALE_UNLOCKED_SECONDS);
 	close(fd);
 	return stale;
 }
@@ -252,7 +257,11 @@ gst_runtime_dir_get(GError **error)
 	}
 	lock = g_build_filename(template, GST_RUNTIME_LOCK_NAME, NULL);
 	fd = g_open(lock, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
-	if (fd < 0 || flock(fd, LOCK_EX | LOCK_NB) != 0) {
+	/*
+	 * Blocking: a probe (is_live, a sweep) may hold the fresh lock for a
+	 * moment; it never keeps it.
+	 */
+	if (fd < 0 || flock(fd, LOCK_EX) != 0) {
 		g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(errno),
 			"cannot lock %s: %s", lock, g_strerror(errno));
 		if (fd >= 0)

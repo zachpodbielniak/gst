@@ -21,7 +21,7 @@
 | `-q` | Nothing printed on success |
 | `--completion bash`, `-V`, `--license`, `-h` | Completion script, version, license, help |
 
-Options go before or after the command; `--` ends them. After `call` and `keys` every word belongs to the command. Command flags (`--enter`, `--limit N`) come after the command; `--` among them makes the rest literal text: `gstctl send -- --help`.
+Options go before or after the command; `--` ends them. After `call`, `keys`, `send`, `title` and `clipboard` every word belongs to the command (put `-i`, `-j`, `-T` before those). Only known command flags (`--enter`, `--paste`, `--wait`, `--limit N`, …) are flags: `gstctl send git commit --amend --enter` types `git commit --amend`. `--` makes the rest literal text: `gstctl send -- --enter`.
 
 ## Commands
 

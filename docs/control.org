@@ -63,6 +63,8 @@ One JSON value per line in both directions (UTF-8, =\n=-terminated; request line
 - A request without =id= is a notification: it runs, and nothing is answered (not even an error).
 - Answers may arrive out of order (=command.wait= and =term.send= with =wait= answer when a command finishes); match them by =id=.
 - A batch answers with one array holding the answers of its calls (notifications left out); a batch of only notifications answers nothing; an empty batch is -32600.
+- A connection that stops reading while more than 64 MiB of answers and events wait for it is closed (a paused =gstctl watch output | less= cannot grow gst's memory without bound).
+- Known limit: a request line is checked against the 16 MiB limit only once it has been read whole.
 - Parameters are lenient where it helps a shell: an integer may come as a JSON number or a string of digits, a boolean as =true=/=false=, =1=/=0=, =on=/=off= or =yes=/=no=.
 
 ** Errors

@@ -44,6 +44,13 @@
 #include <gio/gunixsocketaddress.h>
 #include <glib/gstdio.h>
 
+/*
+ * The most a connection may have queued for writing (64 MiB): a client
+ * that stops reading (a paused `gstctl watch output | less`) is closed
+ * instead of growing gst's memory without limit.
+ */
+#define GST_CONTROL_MAX_QUEUED (64 * 1024 * 1024)
+
 /* The longest request line a connection may send (16 MiB). */
 #define GST_CONTROL_MAX_LINE (16 * 1024 * 1024)
 
@@ -188,6 +195,7 @@ struct _GstControlConn {
 	GOutputStream      *out;
 	GCancellable       *cancellable;
 	GQueue              writes;      /* GBytes*, the head being written */
+	gsize               queued;      /* bytes in writes */
 	gboolean            writing;
 	gboolean            closed;
 	gboolean            subscribed;
@@ -772,7 +780,13 @@ on_written(
 		conn_unref(conn);
 		return;
 	}
-	g_bytes_unref((GBytes *)g_queue_pop_head(&conn->writes));
+	{
+		GBytes *done;
+
+		done = (GBytes *)g_queue_pop_head(&conn->writes);
+		conn->queued -= g_bytes_get_size(done);
+		g_bytes_unref(done);
+	}
 	conn_flush(conn);
 	conn_unref(conn);
 }
@@ -783,10 +797,19 @@ conn_send(
 	GstControlConn *conn,
 	const gchar    *line
 ){
+	gsize size;
+
 	if (conn->closed)
 		return;
-	g_queue_push_tail(&conn->writes, g_bytes_new_take(g_strconcat(line, "\n", NULL),
-		strlen(line) + 1));
+	size = strlen(line) + 1;
+	if (conn->queued + size > GST_CONTROL_MAX_QUEUED) {
+		g_warning("gst control: closing a client that stopped reading "
+			"(%" G_GSIZE_FORMAT " bytes queued)", conn->queued);
+		conn_close(conn);
+		return;
+	}
+	conn->queued += size;
+	g_queue_push_tail(&conn->writes, g_bytes_new_take(g_strconcat(line, "\n", NULL), size));
 	conn_flush(conn);
 }
 
@@ -2157,7 +2180,13 @@ conn_list_free(gpointer data)
 static void
 gst_control_server_dispose(GObject *object)
 {
-	gst_control_server_stop(GST_CONTROL_SERVER(object));
+	GstControlServer *self;
+
+	self = GST_CONTROL_SERVER(object);
+	gst_control_server_stop(self);
+	/* Waits added in-process on a stopped server have timers too. */
+	if (self->waiters != NULL)
+		waiters_fail(self, GST_CONTROL_ERROR_CLOSED, "the control server is gone");
 	G_OBJECT_CLASS(gst_control_server_parent_class)->dispose(object);
 }
 

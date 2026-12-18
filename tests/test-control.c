@@ -602,6 +602,17 @@ test_actions_config(void)
 	g_assert_cmpint(json_node_get_int(result), ==, 10000);
 	g_clear_pointer(&result, json_node_unref);
 	g_assert_cmpint(call_error(server, "config.get", "{\"key\":\"no.such.key\"}"), ==, -32001);
+
+	/* Strings that read as inf, nan or hex stay strings (valid JSON). */
+	gst_config_set_control_name(gst_config_get_default(), "inf");
+	result = call_ok(server, "config.get", "{\"key\":\"control.name\"}");
+	g_assert_cmpstr(json_node_get_string(result), ==, "inf");
+	g_clear_pointer(&result, json_node_unref);
+	gst_config_set_control_name(gst_config_get_default(), "0x10");
+	result = call_ok(server, "config.get", "{\"key\":\"control.name\"}");
+	g_assert_cmpstr(json_node_get_string(result), ==, "0x10");
+	g_clear_pointer(&result, json_node_unref);
+	gst_config_set_control_name(gst_config_get_default(), NULL);
 	g_assert_cmpint(call_error(server, "config.set",
 		"{\"key\":\"window.title\",\"value\":\"x\"}"), ==, -32002);
 
@@ -694,6 +705,18 @@ test_command_state(void)
 	gst_control_server_stop(server);
 	pump_until(&waiting.done);
 	g_assert_nonnull(strstr(waiting.line, "-32005"));
+	g_free(waiting.line);
+
+	/* A wait added in-process to the stopped server still ends (its own
+	 * timeout; the dispatch task keeps the server alive until then). */
+	waiting.line = NULL;
+	waiting.done = FALSE;
+	gst_control_server_dispatch(server,
+		"{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"command.wait\",\"params\":"
+		"{\"timeout\":50}}", on_dispatched, &waiting);
+	g_clear_object(&server);
+	pump_until(&waiting.done);
+	g_assert_nonnull(strstr(waiting.line, "-32004"));
 	g_free(waiting.line);
 
 	clear_objects();

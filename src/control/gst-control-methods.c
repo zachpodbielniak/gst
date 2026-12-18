@@ -32,6 +32,7 @@
 #include "../util/gst-introspect.h"
 #include "../gst-enums.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -1478,7 +1479,9 @@ scalar_to_json(YamlNode *node)
 			json_node_set_boolean(out, text[0] == 't');
 			return out;
 		}
-		if (*text != '\0') {
+		/* Only plain decimal numbers: never inf, nan or hex (JSON has no
+		 * such values, and json-glib would write invalid text). */
+		if (*text != '\0' && strspn(text, "0123456789+-.eE") == strlen(text)) {
 			end = NULL;
 			i = g_ascii_strtoll(text, &end, 10);
 			if (end != NULL && *end == '\0') {
@@ -1487,7 +1490,7 @@ scalar_to_json(YamlNode *node)
 			}
 			end = NULL;
 			d = g_ascii_strtod(text, &end);
-			if (end != NULL && *end == '\0') {
+			if (end != NULL && *end == '\0' && isfinite(d)) {
 				json_node_set_double(out, d);
 				return out;
 			}

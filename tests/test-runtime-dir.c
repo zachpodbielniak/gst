@@ -15,7 +15,9 @@
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
+#include <utime.h>
 
 #include "util/gst-runtime-dir.h"
 
@@ -86,6 +88,14 @@ test_sweep(void)
 	g_assert_cmpint(fd, >=, 0);
 	close(fd);
 	g_assert_false(gst_runtime_dir_is_live(dead));
+	/* A free lock only counts as stale in a directory older than a minute. */
+	{
+		struct utimbuf old_times;
+
+		old_times.actime = time(NULL) - 3600;
+		old_times.modtime = time(NULL) - 3600;
+		g_assert_cmpint(g_utime(dead, &old_times), ==, 0);
+	}
 
 	/* Not ours to judge: a foreign name, a lock-less young directory. */
 	foreign = g_build_filename(base, "notes", NULL);

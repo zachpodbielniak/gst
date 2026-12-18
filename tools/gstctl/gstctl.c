@@ -86,8 +86,9 @@ static const gchar license_text[] =
 	"along with this program.  If not, see <https://www.gnu.org/licenses/>.\n";
 
 static const gchar help_description[] =
-	"Options may come before or after the command; \"--\" ends them. The words\n"
-	"after call are taken literally (put options before it).\n"
+	"Options may come before or after the command; \"--\" ends them. After call,\n"
+	"keys, send, title and clipboard every word is the command's (put options\n"
+	"before those); a --word a command does not know is text.\n"
 	"\n"
 	"Commands (gstctl help COMMAND tells one):\n"
 	"  list                        the running instances\n"
@@ -564,10 +565,13 @@ print_result(
 
 		text = json_text(result);
 		if (opt_all) {
+			g_autoptr(JsonNode) name = NULL;
 			g_autofree gchar *quoted = NULL;
 
-			quoted = g_strescape(instance, NULL);
-			g_print("{\"instance\":\"%s\",\"result\":%s}\n", quoted, text);
+			name = json_node_new(JSON_NODE_VALUE);
+			json_node_set_string(name, instance);
+			quoted = json_to_string(name, FALSE);
+			g_print("{\"instance\":%s,\"result\":%s}\n", quoted, text);
 		} else {
 			g_print("%s\n", text);
 		}
@@ -591,6 +595,14 @@ typedef struct {
 /* Command flags that take a value. */
 static const gchar * const valued_flags[] = {
 	"offset", "limit", "pattern", NULL
+};
+
+/*
+ * Command switches. Any other `--word` is an argument, so text such as
+ * `gstctl send git commit --amend --enter` keeps its --amend.
+ */
+static const gchar * const switch_flags[] = {
+	"enter", "paste", "wait", "attrs", "case", "primary", "if-running", "names", NULL
 };
 
 typedef gboolean (*GstctlBuildFunc)(
@@ -1110,6 +1122,18 @@ find_command(const gchar *name)
 	return NULL;
 }
 
+/* Whether `--@name` (or `--NAME=VALUE`) is a command flag gstctl knows. */
+static gboolean
+flag_is_known(const gchar *name)
+{
+	g_autofree gchar *key = NULL;
+	const gchar *eq;
+
+	eq = strchr(name, '=');
+	key = (eq != NULL) ? g_strndup(name, (gsize)(eq - name)) : g_strdup(name);
+	return (g_strv_contains(valued_flags, key) || g_strv_contains(switch_flags, key));
+}
+
 /* Splits a command's words into arguments and --flags. */
 static gboolean
 parse_words(
@@ -1144,6 +1168,10 @@ parse_words(
 		}
 		name = word + 2;
 		eq = strchr(name, '=');
+		if (!flag_is_known(name)) {
+			g_ptr_array_add(w->args, (gpointer)word);
+			continue;
+		}
 		if (eq != NULL) {
 			gchar *key;
 
@@ -1192,12 +1220,25 @@ report(
 	const GError *error
 ){
 	if (opt_json && !opt_quiet) {
-		g_autofree gchar *escaped = NULL;
+		g_autoptr(JsonBuilder) b = NULL;
+		g_autoptr(JsonNode) root = NULL;
+		g_autofree gchar *text = NULL;
 
-		escaped = g_strescape(error->message, NULL);
-		g_print("{\"error\":{\"code\":%d,\"message\":\"%s\"}}\n",
-			error->domain == GST_CONTROL_ERROR ? gst_control_error_to_code(error) : -32005,
-			escaped);
+		/* A builder, not g_strescape(): JSON has no octal escapes. */
+		b = json_builder_new();
+		json_builder_begin_object(b);
+		json_builder_set_member_name(b, "error");
+		json_builder_begin_object(b);
+		json_builder_set_member_name(b, "code");
+		json_builder_add_int_value(b, error->domain == GST_CONTROL_ERROR
+			? gst_control_error_to_code(error) : -32005);
+		json_builder_set_member_name(b, "message");
+		json_builder_add_string_value(b, error->message);
+		json_builder_end_object(b);
+		json_builder_end_object(b);
+		root = json_builder_get_root(b);
+		text = json_to_string(root, FALSE);
+		g_print("%s\n", text);
 	}
 	g_printerr("gstctl: %s%s%s\n", opt_all ? instance : "", opt_all ? ": " : "",
 		error->message);
@@ -1652,9 +1693,9 @@ is_global_option(const gchar *word)
  *
  * Splits the command line into gstctl's options (argv[0] first, for
  * GOption) and the command's words: options anywhere until "--" or, for
- * call, until the command word. After keys and send, words that look
- * like gstctl options (-a, -q) are keys or text when they follow the
- * command, so those two stop option parsing too.
+ * call, until the command word. After keys, send, title and clipboard,
+ * words that look like gstctl options (-a, -q) are keys or text, so those
+ * stop gstctl's option parsing too (their own --flags still work).
  */
 static void
 split_arguments(
@@ -1675,6 +1716,10 @@ split_arguments(
 	have_command = FALSE;
 	g_ptr_array_add(options, argv[0]);
 	for (i = 1; i < argc; i++) {
+		if (have_command && ended) {
+			g_ptr_array_add(words, argv[i]);
+			continue;
+		}
 		if (!ended && strcmp(argv[i], "--") == 0) {
 			/* Before the command it ends gstctl's options; after it, the
 			 * command's own flags (parse_words sees it). */
@@ -1694,7 +1739,9 @@ split_arguments(
 
 			cmd = find_command(argv[i]);
 			have_command = TRUE;
-			if (cmd != NULL && (cmd->literal || g_strcmp0(cmd->name, "keys") == 0))
+			if (cmd != NULL && (cmd->literal || g_strcmp0(cmd->name, "keys") == 0 ||
+			    g_strcmp0(cmd->name, "send") == 0 || g_strcmp0(cmd->name, "title") == 0 ||
+			    g_strcmp0(cmd->name, "clipboard") == 0))
 				ended = TRUE;
 		}
 		g_ptr_array_add(words, argv[i]);
