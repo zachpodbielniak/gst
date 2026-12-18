@@ -1,0 +1,99 @@
+/*
+ * gst-hello-module.c - counts bells (GstBellHandler) and answers
+ * hello.bells on the control socket (GstControlProvider).
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+#include <gmodule.h>
+#include <json-glib/json-glib.h>
+#include "../../src/module/gst-module.h"
+#include "../../src/interfaces/gst-bell-handler.h"
+#include "../../src/control/gst-control-provider.h"
+
+#define GST_TYPE_HELLO_MODULE (gst_hello_module_get_type())
+G_DECLARE_FINAL_TYPE(GstHelloModule, gst_hello_module, GST, HELLO_MODULE, GstModule)
+
+struct _GstHelloModule
+{
+	GstModule parent_instance;
+	guint     bells;
+};
+
+static void gst_hello_module_bell_init(GstBellHandlerInterface *iface);
+static void gst_hello_module_control_init(GstControlProviderInterface *iface);
+
+G_DEFINE_TYPE_WITH_CODE(GstHelloModule, gst_hello_module, GST_TYPE_MODULE,
+	G_IMPLEMENT_INTERFACE(GST_TYPE_BELL_HANDLER, gst_hello_module_bell_init)
+	G_IMPLEMENT_INTERFACE(GST_TYPE_CONTROL_PROVIDER, gst_hello_module_control_init))
+
+static const gchar *
+gst_hello_module_get_name(GstModule *module)
+{
+	return "hello";
+}
+
+/* GstBellHandler: one more bell. */
+static void
+gst_hello_module_handle_bell(GstBellHandler *handler)
+{
+	GST_HELLO_MODULE(handler)->bells++;
+}
+
+static void
+gst_hello_module_bell_init(GstBellHandlerInterface *iface)
+{
+	iface->handle_bell = gst_hello_module_handle_bell;
+}
+
+/* hello.bells: {bells}; answered exactly once. */
+static void
+m_bells(
+	GstControlServer     *server,
+	GstControlInvocation *inv,
+	gpointer              data
+){
+	JsonObject *object;
+	JsonNode *node;
+
+	object = json_object_new();
+	json_object_set_int_member(object, "bells", GST_HELLO_MODULE(data)->bells);
+	node = json_node_new(JSON_NODE_OBJECT);
+	json_node_take_object(node, object);
+	gst_control_invocation_return_value(inv, node);
+}
+
+static void
+gst_hello_module_register_methods(
+	GstControlProvider *provider,
+	GstControlServer   *server
+){
+	gst_control_server_add_method(server, "hello.bells", "Bells since activation", "{}",
+		m_bells, provider, NULL);
+}
+
+static void
+gst_hello_module_control_init(GstControlProviderInterface *iface)
+{
+	iface->register_methods = gst_hello_module_register_methods;
+}
+
+static void
+gst_hello_module_class_init(GstHelloModuleClass *klass)
+{
+	GstModuleClass *module_class;
+
+	module_class = GST_MODULE_CLASS(klass);
+	module_class->get_name = gst_hello_module_get_name;
+}
+
+static void
+gst_hello_module_init(GstHelloModule *self)
+{
+	self->bells = 0;   /* GObject zeroes it; explicit for readers */
+}
+
+G_MODULE_EXPORT GType
+gst_module_register(void)
+{
+	return GST_TYPE_HELLO_MODULE;
+}

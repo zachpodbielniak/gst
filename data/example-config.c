@@ -126,6 +126,9 @@ gst_config_init(void)
 	gst_config_set_min_latency(config, 8);
 	gst_config_set_max_latency(config, 33);
 
+	/* Control socket: address this terminal as `gstctl -i main` */
+	gst_config_set_control_name(config, "main");
+
 	/* Keybinds */
 	setup_keybinds(config);
 

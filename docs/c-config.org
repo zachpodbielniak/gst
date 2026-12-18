@@ -180,6 +180,17 @@ The config compiler extracts this define and passes its value as extra flags to 
 | =gst_config_set_min_latency= | =(config, 8)=  | Min draw latency in ms (1-1000) |
 | =gst_config_set_max_latency= | =(config, 33)= | Max draw latency in ms (1-1000) |
 
+*** Control Socket
+:PROPERTIES:
+:CUSTOM_ID: control-socket
+:END:
+| Function                                         | Description                                   |
+|--------------------------------------------------+-----------------------------------------------|
+| =gst_config_set_control_enabled(config, bool)=   | Open the control socket (default =TRUE=)      |
+| =gst_config_set_control_name(config, name)=      | The instance name for =gstctl -i NAME= (=NULL=: none) |
+
+The fields are =config->control_enabled= and =config->control_name=, appended after =editor= so configs compiled against older headers keep working.
+
 *** Keybindings
 :PROPERTIES:
 :CUSTOM_ID: keybindings

@@ -596,6 +596,56 @@ gst_module_manager_dispatch_key_event_full(
 	guint state
 );
 
+/**
+ * GstActionExecutor:
+ * @action: the action to run
+ * @user_data: the data given to gst_module_manager_set_action_executor()
+ *
+ * Runs a core #GstAction (clipboard, paste, zoom, command output) the way
+ * its key binding would. The host owns these actions because they touch
+ * its window, selection and font state.
+ *
+ * Returns: %TRUE when the action ran
+ */
+typedef gboolean (*GstActionExecutor)(
+	GstAction action,
+	gpointer  user_data
+);
+
+/**
+ * gst_module_manager_set_action_executor:
+ * @self: a module manager
+ * @executor: (scope notified) (nullable): the host's executor, or %NULL
+ * @user_data: (closure executor): data for @executor
+ * @destroy: (destroy user_data) (nullable): frees @user_data
+ *
+ * Installs the host's action executor. The control socket's action.run
+ * goes through it, so a script runs an action exactly as a key would.
+ */
+void
+gst_module_manager_set_action_executor(
+	GstModuleManager  *self,
+	GstActionExecutor  executor,
+	gpointer           user_data,
+	GDestroyNotify     destroy
+);
+
+/**
+ * gst_module_manager_execute_action:
+ * @self: a module manager
+ * @action: the action
+ *
+ * Runs @action: the scroll actions through the scrollback module's
+ * "run-action" signal, every other action through the host's executor.
+ *
+ * Returns: %TRUE when something ran it
+ */
+gboolean
+gst_module_manager_execute_action(
+	GstModuleManager *self,
+	GstAction         action
+);
+
 G_END_DECLS
 
 #endif /* GST_MODULE_MANAGER_H */

@@ -81,6 +81,22 @@ gst --lrg                    # libregnum (LRG) 2D backend (LRG_BACKEND=1 build)
 
 See [[file:docs/cli.org]] for the complete CLI reference.
 
+*** Driving a running gst: gstctl
+:PROPERTIES:
+:CUSTOM_ID: gstctl
+:END:
+Every gst opens a control socket; =gstctl= drives it from the shell (see [[file:docs/gstctl.org]] and [[file:docs/control.org]]):
+
+#+begin_src sh
+gst --control-name build &
+gstctl -i build send 'make -j8' --enter --wait && echo built   # exits with make's status
+gstctl -i build screen | rg error
+gstctl keys C-c
+gstctl watch command cwd
+#+end_src
+
+Waiting on commands needs OSC 133 from the shell (see [[file:docs/modules/shell-integration.org]]).
+
 ** Configuration
 :PROPERTIES:
 :CUSTOM_ID: configuration
@@ -152,10 +168,13 @@ gst/
 │   ├── window/         # Abstract window + X11/Wayland/LRG implementations
 │   ├── config/         # YAML configuration
 │   ├── module/         # Module system
+│   ├── control/        # Control socket: server, methods, provider, client
 │   ├── selection/      # Selection and clipboard
 │   ├── boxed/          # GBoxed types (glyph, cursor)
 │   ├── interfaces/     # Module hook interfaces
-│   └── util/           # UTF-8, base64 utilities
+│   └── util/           # Runtime dir, introspection, UTF-8, base64
+├── tools/              # gstctl (control client), gst-mcp (MCP relay)
+├── skills/gst/         # The /gst agent skill
 ├── modules/            # Built-in modules
 ├── tests/              # GTest unit tests
 └── data/               # Default config and color schemes
@@ -175,6 +194,9 @@ gst/
 - [[file:docs/c-config.org][C Configuration]] - Advanced config via compiled C
 - [[file:docs/modules/README.org][Module Guide]] - All built-in modules
 - [[file:docs/modules/module-system.org][Module Development]] - Writing custom modules
+- [[file:docs/gstctl.org][gstctl]] - Drive a running gst from the shell
+- [[file:docs/control.org][Control Socket]] - The JSON-RPC protocol, methods and events
+- [[file:docs/skill.org][The /gst Agent Skill]] - Teaching AI agents to use, configure and extend gst
 - [[file:docs/modules/mcp.org][MCP Server]] - AI assistant integration
 - [[file:docs/known-issues.org][Known Issues]] - Open issues and workarounds
 

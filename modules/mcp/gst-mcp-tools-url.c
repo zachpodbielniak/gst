@@ -21,39 +21,7 @@
 #include "../../src/boxed/gst-glyph.h"
 #include "../../src/module/gst-module-manager.h"
 #include <string.h>
-
-/* Default URL regex */
-#define DEFAULT_URL_REGEX \
-	"(https?|ftp|file)://[\\w\\-_.~:/?#\\[\\]@!$&'()*+,;=%]+"
-
-/* ===== list_detected_urls ===== */
-
-/* Regex offsets are UTF-8 bytes, not cells. Expand partial-cluster matches to
- * their owning cell span, including both columns of a wide lead. */
-static void
-url_match_columns(const GstLine *line, gint start, gint end,
-	gint *start_col, gint *end_col)
-{
-	gsize offset = 0;
-	gint col;
-
-	*start_col = -1;
-	*end_col = -1;
-	for (col = 0; col < line->len; col++) {
-		const GstGlyph *g = &line->glyphs[col];
-		gchar buffer[7];
-		gsize len = strlen(gst_glyph_get_text(g, buffer));
-
-		if (len > 0 && offset < (gsize)end && offset + len > (gsize)start) {
-			if (*start_col < 0)
-				*start_col = col;
-			*end_col = MIN(line->len, col + (gst_glyph_is_wide(g) ? 2 : 1));
-		}
-		offset += len;
-		if (offset >= (gsize)end)
-			break;
-	}
-}
+#include "../../src/util/gst-introspect.h"
 
 /*
  * handle_list_detected_urls:
@@ -69,116 +37,26 @@ handle_list_detected_urls(
 	JsonObject  *arguments,
 	gpointer     user_data
 ){
-	GstModuleManager *mgr;
-	GstTerminal *term;
-	g_autoptr(GRegex) regex = NULL;
-	g_autoptr(GError) error = NULL;
+	gpointer term;
 	const gchar *pattern;
-	JsonBuilder *builder;
-	JsonGenerator *gen;
-	g_autoptr(JsonNode) root = NULL;
-	gchar *json_str;
-	McpToolResult *result;
-	gint rows, cols, y, url_count;
+	GError *error;
+	JsonNode *node;
 
 	(void)server;
 	(void)name;
 	(void)user_data;
 
-	/* Use custom regex or default */
-	pattern = DEFAULT_URL_REGEX;
-	if (arguments != NULL && json_object_has_member(arguments, "regex")) {
+	pattern = NULL;
+	if (arguments != NULL && json_object_has_member(arguments, "regex"))
 		pattern = json_object_get_string_member(arguments, "regex");
-	}
-
-	regex = g_regex_new(pattern, 0, 0, &error);
-	if (regex == NULL) {
-		gchar *msg;
-
-		msg = g_strdup_printf("Invalid regex: %s", error->message);
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, msg);
-		g_free(msg);
-		return result;
-	}
-
-	mgr = gst_module_manager_get_default();
-	term = (GstTerminal *)gst_module_manager_get_terminal(mgr);
+	term = gst_module_manager_get_terminal(gst_module_manager_get_default());
 	if (term == NULL) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, "Terminal not available");
-		return result;
+		return gst_mcp_tool_result_from_json(NULL,
+			g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "Terminal not available"));
 	}
-
-	gst_terminal_get_size(term, &cols, &rows);
-
-	builder = json_builder_new();
-	json_builder_begin_object(builder);
-	json_builder_set_member_name(builder, "urls");
-	json_builder_begin_array(builder);
-
-	url_count = 0;
-	for (y = 0; y < rows; y++) {
-		GstLine *line;
-		g_autofree gchar *text = NULL;
-		GMatchInfo *match_info;
-
-		line = gst_terminal_get_line(term, y);
-		if (line == NULL) {
-			continue;
-		}
-
-		text = gst_line_to_string(line);
-		if (text == NULL || text[0] == '\0') {
-			continue;
-		}
-
-		if (g_regex_match(regex, text, 0, &match_info)) {
-			do {
-				gint start, end;
-				gint start_col, end_col;
-				g_autofree gchar *url = NULL;
-
-				url = g_match_info_fetch(match_info, 0);
-				g_match_info_fetch_pos(match_info, 0, &start, &end);
-				if (start < 0 || end <= start)
-					continue;
-				url_match_columns(line, start, end, &start_col, &end_col);
-
-				json_builder_begin_object(builder);
-				json_builder_set_member_name(builder, "url");
-				json_builder_add_string_value(builder, url);
-				json_builder_set_member_name(builder, "row");
-				json_builder_add_int_value(builder, y);
-				json_builder_set_member_name(builder, "start_col");
-				json_builder_add_int_value(builder, start_col);
-				json_builder_set_member_name(builder, "end_col");
-				json_builder_add_int_value(builder, end_col);
-				json_builder_end_object(builder);
-
-				url_count++;
-			} while (g_match_info_next(match_info, NULL));
-		}
-		g_match_info_free(match_info);
-	}
-
-	json_builder_end_array(builder);
-	json_builder_set_member_name(builder, "count");
-	json_builder_add_int_value(builder, url_count);
-	json_builder_end_object(builder);
-
-	gen = json_generator_new();
-	root = json_builder_get_root(builder);
-	json_generator_set_root(gen, root);
-	json_str = json_generator_to_data(gen, NULL);
-	g_object_unref(gen);
-	g_object_unref(builder);
-
-	result = mcp_tool_result_new(FALSE);
-	mcp_tool_result_add_text(result, json_str);
-	g_free(json_str);
-
-	return result;
+	error = NULL;
+	node = gst_introspect_urls(term, pattern, &error);
+	return gst_mcp_tool_result_from_json(node, error);
 }
 
 /* ===== Tool Registration ===== */

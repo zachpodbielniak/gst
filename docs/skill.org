@@ -1,0 +1,52 @@
+#+TITLE: The /gst agent skill
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:CUSTOM_ID: overview
+:END:
+
+=skills/gst/= is an agent skill: a bundle of instructions, references and templates that teaches an AI coding agent (Claude Code, Grok, any tool that reads the agent-skills layout) to drive, configure, extend and build gst. An agent loads it as =/gst=. It covers =gstctl= and the control protocol, YAML and C configuration, every module's keys, key bindings, the backends, the MCP server, writing modules and control providers, building on Fedora and troubleshooting.
+
+The skill follows the house layout of the agent-skills repository (the =/skill-skill-writer= skill) with one deliberate difference: it is named =gst=, not =skill-gst=, so agents invoke it as =/gst=. It mirrors gsurf's =/gsurf= skill.
+
+* Layout
+:PROPERTIES:
+:CUSTOM_ID: layout
+:END:
+
+| Path | What it holds |
+|------+---------------|
+| =skills/gst/SKILL.md= | Frontmatter (=name: gst=, =description:=), then =# Skill: gst= with the sections When to Use, Prerequisites, Instructions (a decision map to the references), Output Format, Examples and Constraints. At most 500 lines. |
+| =skills/gst/references/*.md= | One topic each, at most 200 lines: =gstctl.md=, =control-protocol.md=, =configuration-yaml.md=, =configuration-c.md=, =modules-catalog.md=, =keybindings.md=, =backends.md=, =mcp.md=, =writing-modules.md=, =building.md=, =troubleshooting.md=. |
+| =skills/gst/templates/*.template= | Files to copy and adapt, at most 100 lines: =config.yaml.template= (a complete YAML config), =config.c.template= (a complete C config), =module.c.template= and =module.mk.template= (a working module with a bell hook and a control method), =gstctl-session.sh.template= (a ShellCheck-clean session script). |
+
+The references are Markdown because agents read Markdown; this document and the rest of =docs/= stay in org-mode.
+
+* Installing
+:PROPERTIES:
+:CUSTOM_ID: installing
+:END:
+
+#+begin_src sh
+make install-skill                  # copy to ~/.agents/skills/gst, link ~/.claude and ~/.grok
+make SKILLS_LINK=1 install-skill    # link this checkout instead of copying
+make uninstall-skill
+#+end_src
+
+=SKILLS_DIR= (default =~/.agents/skills=) moves the copy. The links in =~/.claude/skills/gst= and =~/.grok/skills/gst= point at it.
+
+* Keeping it true
+:PROPERTIES:
+:CUSTOM_ID: checks
+:END:
+
+The skill is documentation: a change to behaviour, config keys, modules, =gstctl= commands, control methods, build flags or packages updates the matching reference (or =SKILL.md=, a template) in the same commit (AGENTS.md, Hard Rules). =tests/test-skill.sh= runs as part of =make test= (alone: =make test-skill=) and checks:
+
+1. the frontmatter (=name: gst=, a description), the title and the six sections;
+2. the layout: only kebab-case references and =NAME.EXT.template= templates;
+3. the sizes (500 / 200 / 100 lines);
+4. every relative Markdown link resolves;
+5. the shell template is ShellCheck-clean;
+6. every =gstctl WORD= in the skill's code (fenced blocks, inline code, templates) is a command of the built =gstctl= (=gstctl help --names=), so a renamed or removed command fails the build;
+7. the YAML template parses, and the C config and module templates compile against the tree's headers with =-Werror=.

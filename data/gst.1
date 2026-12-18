@@ -1,0 +1,190 @@
+.\" gst.1 - the GObject Simple Terminal
+.\" Copyright (C) 2026 Zach Podbielniak
+.\" SPDX-License-Identifier: AGPL-3.0-or-later
+.\"
+.\" The .TH version is a version touch point (AGENTS.md, Versioning).
+.TH GST 1 "2026-12-18" "gst 0.4.12" "User Commands"
+.SH NAME
+gst \- GObject Simple Terminal
+.SH SYNOPSIS
+.B gst
+.RI [ OPTION ...]
+.RB [ \-e
+.IR command ]
+.SH DESCRIPTION
+.B gst
+is a terminal emulator for X11, Wayland and (built with
+.BR LRG_BACKEND=1 )
+a libregnum/raylib window. It reimplements
+.BR st (1)
+on GLib/GObject: most of its logic lives in
+.IR libgst ,
+and st's patches are runtime-loaded modules (scrollback, URL clicking,
+shell integration, sixel and kitty graphics, transparency, an MCP server
+and more), each switched on in the configuration.
+.PP
+Every
+.B gst
+opens a control socket that
+.BR gstctl (1)
+and scripts use to drive it: type into it, read its screen and history,
+wait for a command and get its exit status, run actions.
+.SH OPTIONS
+.TP
+.BR \-c ", " \-\-config =\fIPATH\fR
+Use the YAML configuration file
+.IR PATH .
+.TP
+.BR \-t ", " \-\-title =\fITITLE\fR
+The window title.
+.TP
+.BR \-g ", " \-\-geometry =\fICOLS\fRx\fIROWS\fR
+The window size in cells.
+.TP
+.BR \-f ", " \-\-font =\fIFONT\fR
+The font, in fontconfig syntax ("JetBrains Mono:pixelsize=14").
+.TP
+.BR \-n ", " \-\-name =\fINAME\fR
+The X11 window name (WM_CLASS).
+.TP
+.BR \-w ", " \-\-windid =\fIID\fR
+Embed the terminal in the X11 window
+.IR ID .
+.TP
+.BR \-e ", " \-\-exec =\fICMD\fR
+Run
+.I CMD
+instead of the shell.
+.TP
+.BR \-l ", " \-\-line
+Read from standard input.
+.TP
+.B \-\-x11
+Use the X11 backend.
+.TP
+.B \-\-wayland
+Use the Wayland backend (the default when
+.B WAYLAND_DISPLAY
+is set).
+.TP
+.BR \-\-lrg [=\fIMODE\fR]
+Use the libregnum/raylib backend (only in
+.B LRG_BACKEND=1
+builds; MODE 2d, the default).
+.TP
+.BR \-\-control\-name =\fINAME\fR
+The instance name for
+.B gstctl \-i
+.IR NAME ;
+overrides
+.BR control.name .
+Letters, digits, '\-', '_' and '.'.
+.TP
+.B \-\-no\-control
+Do not open the control socket; overrides
+.BR control.enabled .
+.TP
+.BR \-\-mcp\-socket =\fINAME\fR
+The MCP module's socket name (creates gst-mcp-\fINAME\fR.sock).
+.TP
+.B \-\-generate\-yaml\-config
+Print the default YAML configuration.
+.TP
+.B \-\-generate\-c\-config
+Print the default C configuration.
+.TP
+.BR \-\-modules =\fIMOD1\fR,\fIMOD2\fR
+With the two options above: include these modules' sections.
+.TP
+.B \-\-list\-modules
+List the modules with their descriptions.
+.TP
+.BR \-\-c\-config =\fIPATH\fR
+Use the C configuration file
+.IR PATH .
+.TP
+.B \-\-recompile
+Compile the C configuration and exit.
+.TP
+.B \-\-no\-c\-config
+Do not compile or load a C configuration.
+.TP
+.B \-\-no\-yaml\-config
+Do not load a YAML configuration (use the built-in defaults).
+.TP
+.BR \-v ", " \-\-version
+Print the version.
+.TP
+.B \-\-license
+Print the license (AGPL-3.0-or-later).
+.TP
+.BR \-h ", " \-\-help
+Print the help.
+.SH CONTROL SOCKET
+The socket is
+.IR $XDG_RUNTIME_DIR/gst/<pid>-XXXXXX/control.sock
+(mode 0600, same-user peers only), with
+.I $XDG_RUNTIME_DIR/gst/NAME.sock
+linked to it when the instance has a name. It speaks newline-delimited
+JSON-RPC 2.0. Configure it with
+.PP
+.RS
+.nf
+control:
+  enabled: true
+  name: work
+.fi
+.RE
+.PP
+See
+.BR gstctl (1)
+and docs/control.org.
+.SH FILES
+.TP
+.I ~/.config/gst/config.yaml
+The YAML configuration (also
+.I /etc/gst/config.yaml
+and
+.IR /usr/share/gst/config.yaml ).
+.TP
+.I ~/.config/gst/config.c
+The C configuration, compiled at start (also under
+.I /etc/gst
+and
+.IR /usr/share/gst ).
+.TP
+.I ~/.config/gst/modules/
+User modules.
+.SH ENVIRONMENT
+.TP
+.B GST_MODULE_PATH
+Colon-separated module directories, searched first.
+.TP
+.B WAYLAND_DISPLAY
+Selects the Wayland backend when set.
+.TP
+.B SHELL
+The shell when
+.B terminal.shell
+is not configured.
+.TP
+.B XDG_CONFIG_HOME
+The configuration base directory.
+.TP
+.B XDG_RUNTIME_DIR
+Where the control socket (and the MCP socket) live.
+.SH EXAMPLES
+.nf
+gst
+gst \-g 120x40 \-f "JetBrains Mono:pixelsize=16"
+gst \-\-control\-name build \-e make
+gst \-\-generate\-yaml\-config \-\-modules=scrollback,urlclick > ~/.config/gst/config.yaml
+.fi
+.SH SEE ALSO
+.BR gstctl (1),
+.BR st (1)
+.PP
+The documentation in docs/ of the source tree, and the /gst agent skill
+(skills/gst).
+.SH LICENSE
+AGPL-3.0-or-later. Copyright (C) 2026 Zach Podbielniak.

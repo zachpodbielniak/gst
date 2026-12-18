@@ -473,6 +473,45 @@ See each module's documentation for its specific options.
 
 --------------
 
+** control
+:PROPERTIES:
+:CUSTOM_ID: control
+:END:
+The control socket that [[file:gstctl.org][gstctl]] and scripts use ([[file:control.org][control.org]]).
+
+| Option  | Type    | Default | Description                                                         |
+|---------+---------+---------+---------------------------------------------------------------------|
+| enabled | boolean | =true=  | Open =$XDG_RUNTIME_DIR/gst/<pid>-XXXXXX/control.sock= (=--no-control= overrides) |
+| name    | string  | none    | The instance name for =gstctl -i NAME=: letters, digits, =-=, =_=, =.= (=--control-name= overrides) |
+
+*** YAML
+:PROPERTIES:
+:CUSTOM_ID: yaml-control
+:END:
+#+begin_src yaml
+control:
+  enabled: true
+  name: work
+#+end_src
+
+*** C API
+:PROPERTIES:
+:CUSTOM_ID: c-api-control
+:END:
+#+begin_src C
+gst_config_set_control_enabled(config, TRUE);
+gst_config_set_control_name(config, "work");
+#+end_src
+
+| Getter                                    | Setter                                          |
+|-------------------------------------------+-------------------------------------------------|
+| =gst_config_get_control_enabled(config)= | =gst_config_set_control_enabled(config, bool)= |
+| =gst_config_get_control_name(config)=    | =gst_config_set_control_name(config, name)=    |
+
+A running instance reports its values with =gstctl config control=.
+
+--------------
+
 ** Draw Latency (C config only)
 :PROPERTIES:
 :CUSTOM_ID: draw-latency-c-config-only

@@ -16,6 +16,7 @@
 #include "../../src/interfaces/gst-input-handler.h"
 #include "../../src/interfaces/gst-render-overlay.h"
 #include "../../src/boxed/gst-glyph.h"
+#include <json-glib/json-glib.h>
 
 G_BEGIN_DECLS
 
@@ -80,6 +81,22 @@ gst_scrollback_module_get_line_glyphs(
 	GstScrollbackModule *self,
 	gint                 index,
 	gint                *cols_out
+);
+
+JsonNode *
+gst_scrollback_module_read_json(
+	GstScrollbackModule *self,
+	gint                 offset,
+	gint                 count
+);
+
+JsonNode *
+gst_scrollback_module_search_json(
+	GstScrollbackModule  *self,
+	const gchar          *pattern,
+	gboolean              caseless,
+	gint                  max_results,
+	GError              **error
 );
 
 G_END_DECLS

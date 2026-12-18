@@ -65,6 +65,8 @@ make clean && make LRG_BACKEND=1
 make clean && make MCP=1 WEBVIEW=1 && make MCP=1 WEBVIEW=1 test
 ```
 
+Known gap (since 0.4.12): `make BUILD_GIR=1 gir` builds again from 0.5.0, but the scan has no `--identifier-prefix`, so it expects `GstTerm*` names, skips nearly every symbol and prints hundreds of warnings from the older headers (fixing the prefix surfaces ~240 annotation problems). Until that cleanup lands, the GIR part of the gate is "it builds and no changed file adds a warning"; the control headers stay out of the scan (`GIR_SCAN_FILES` in `rules.mk`).
+
 The long opt-in run, `make ASAN=1 DEBUG=1 test`, happens after the tag is pushed; every fix it needs lands as its own micro (`v0.5.1`, `v0.5.2`, ...), each tagged and pushed.
 
 ### Version Touch Points
@@ -275,6 +277,21 @@ Phase 10 (libregnum/LRG 2D backend):
   pixel-identical to the X11/Wayland backends; mirrors cmacs lrgterm
 - VERSION bumped to 0.4.0; full input/selection/clipboard/resize parity
 - New test-lrg-backend (enum helpers + backend registration)
+
+Phase 11 (Control socket and gstctl, 0.5.0):
+- `src/control/`: GstControlServer (NDJSON JSON-RPC 2.0 on
+  `$XDG_RUNTIME_DIR/gst/<pid>-XXXXXX/control.sock`, same-user, name links),
+  core methods (term.*, process.*, command.*, window.*, action.run,
+  config.*, modules.*), GstControlProvider, GstControlClient
+- The server parses OSC 7 / 133 / 9 / 777 itself: cwd, command state and
+  waits (`gstctl send --wait` exits with the command's status), events
+- Providers: scrollback (read/search/scroll), shell_integration
+  (prompts/last_output), progress (get)
+- `src/util/gst-introspect.*` shared by the control methods and the mcp
+  module; `src/util/gst-runtime-dir.*` (lock, sweep, cleanup)
+- `tools/gstctl/`, `data/gst.1`, `data/gstctl.1`, the `/gst` skill
+  (`skills/gst/`, checked by `tests/test-skill.sh`)
+- Tests: test-runtime-dir, test-control, test-gstctl
 
 Next phases:
 - LRG 3D / 3D-VR render modes (libregnum engine + cameras)

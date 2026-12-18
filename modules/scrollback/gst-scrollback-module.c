@@ -18,6 +18,7 @@
 #include "../../src/core/gst-line.h"
 #include "../../src/boxed/gst-glyph.h"
 #include "../../src/rendering/gst-render-context.h"
+#include "../../src/control/gst-control-provider.h"
 
 /* keysym values and modifier masks for scrollback navigation */
 #include <X11/keysym.h>
@@ -68,13 +69,17 @@ static void
 gst_scrollback_module_input_init(GstInputHandlerInterface *iface);
 static void
 gst_scrollback_module_overlay_init(GstRenderOverlayInterface *iface);
+static void
+gst_scrollback_module_control_init(GstControlProviderInterface *iface);
 
 G_DEFINE_TYPE_WITH_CODE(GstScrollbackModule, gst_scrollback_module,
 	GST_TYPE_MODULE,
 	G_IMPLEMENT_INTERFACE(GST_TYPE_INPUT_HANDLER,
 		gst_scrollback_module_input_init)
 	G_IMPLEMENT_INTERFACE(GST_TYPE_RENDER_OVERLAY,
-		gst_scrollback_module_overlay_init))
+		gst_scrollback_module_overlay_init)
+	G_IMPLEMENT_INTERFACE(GST_TYPE_CONTROL_PROVIDER,
+		gst_scrollback_module_control_init))
 
 /* ===== Internal helpers ===== */
 
@@ -148,6 +153,61 @@ mark_all_dirty(void)
 /* ===== GstInputHandler interface ===== */
 
 /*
+ * scroll_by_action:
+ *
+ * Moves the history view as a scroll action asks: a page, three pages,
+ * the top or back to the live screen. Nothing moves on the alternate
+ * screen (full-screen programs have no history). Shared by the key
+ * handler and the "run-action" signal (action.run on the control socket).
+ *
+ * Returns: %TRUE when @action is a scroll action this module ran
+ */
+static gboolean
+scroll_by_action(
+	GstScrollbackModule *self,
+	GstAction            action
+){
+	GstModuleManager *mgr;
+	GstTerminal *term;
+	gint rows;
+	gint offset;
+
+	mgr = gst_module_manager_get_default();
+	term = (GstTerminal *)gst_module_manager_get_terminal(mgr);
+	if (term != NULL && gst_terminal_is_altscreen(term))
+		return FALSE;
+	rows = (term != NULL) ? gst_terminal_get_rows(term) : 24;
+	offset = self->scroll_offset;
+
+	switch (action) {
+	case GST_ACTION_SCROLL_UP:
+		offset += rows;
+		break;
+	case GST_ACTION_SCROLL_DOWN:
+		offset -= rows;
+		break;
+	case GST_ACTION_SCROLL_UP_FAST:
+		offset += rows * 3;
+		break;
+	case GST_ACTION_SCROLL_DOWN_FAST:
+		offset -= rows * 3;
+		break;
+	case GST_ACTION_SCROLL_TOP:
+		offset = self->count;
+		break;
+	case GST_ACTION_SCROLL_BOTTOM:
+		offset = 0;
+		break;
+	default:
+		return FALSE;
+	}
+
+	/* Clamps, and redraws when the view moved. */
+	gst_scrollback_module_set_scroll_offset(self, offset);
+	return TRUE;
+}
+
+/*
  * handle_key_event:
  *
  * Handles scrollback navigation keys:
@@ -165,63 +225,15 @@ gst_scrollback_module_handle_key_event(
 	guint            state
 ){
 	GstScrollbackModule *self;
-	GstModuleManager *mgr;
-	GstTerminal *term;
-	gint rows;
-	gint old_offset;
 	GstAction action;
 
 	(void)keycode;
 
 	self = GST_SCROLLBACK_MODULE(handler);
-	old_offset = self->scroll_offset;
 	/* Respect replacement YAML bindings and layout-specific shifted symbols. */
 	action = gst_keybind_lookup_event(gst_config_get_keybinds(self->config),
 		keyval, base_keyval, state);
-
-	mgr = gst_module_manager_get_default();
-	term = (GstTerminal *)gst_module_manager_get_terminal(mgr);
-	if (term != NULL && gst_terminal_is_altscreen(term))
-		return FALSE;
-	rows = (term != NULL) ? gst_terminal_get_rows(term) : 24;
-
-	switch (action) {
-	case GST_ACTION_SCROLL_UP:
-		self->scroll_offset += rows;
-		break;
-	case GST_ACTION_SCROLL_DOWN:
-		self->scroll_offset -= rows;
-		break;
-	case GST_ACTION_SCROLL_UP_FAST:
-		self->scroll_offset += rows * 3;
-		break;
-	case GST_ACTION_SCROLL_DOWN_FAST:
-		self->scroll_offset -= rows * 3;
-		break;
-	case GST_ACTION_SCROLL_TOP:
-		self->scroll_offset = self->count;
-		break;
-	case GST_ACTION_SCROLL_BOTTOM:
-		self->scroll_offset = 0;
-		break;
-	default:
-		return FALSE;
-	}
-
-	/* Clamp scroll offset */
-	if (self->scroll_offset < 0) {
-		self->scroll_offset = 0;
-	}
-	if (self->scroll_offset > self->count) {
-		self->scroll_offset = self->count;
-	}
-
-	/* If offset changed, trigger redraw */
-	if (self->scroll_offset != old_offset) {
-		mark_all_dirty();
-	}
-
-	return TRUE;
+	return scroll_by_action(self, action);
 }
 
 /*
@@ -613,6 +625,15 @@ gst_scrollback_module_dispose(GObject *object)
 	G_OBJECT_CLASS(gst_scrollback_module_parent_class)->dispose(object);
 }
 
+/* The class handler of ::run-action. */
+static gboolean
+on_run_action(
+	GstScrollbackModule *self,
+	gint                 action
+){
+	return scroll_by_action(self, (GstAction)action);
+}
+
 static void
 gst_scrollback_module_class_init(GstScrollbackModuleClass *klass)
 {
@@ -628,6 +649,20 @@ gst_scrollback_module_class_init(GstScrollbackModuleClass *klass)
 	module_class->activate = gst_scrollback_module_activate;
 	module_class->deactivate = gst_scrollback_module_deactivate;
 	module_class->configure = gst_scrollback_module_configure;
+
+	/**
+	 * GstScrollbackModule::run-action:
+	 * @self: the module
+	 * @action: a #GstAction (one of the scroll actions)
+	 *
+	 * Runs a scroll action as its key binding would. The module manager
+	 * emits it for gst_module_manager_execute_action() (action.run).
+	 *
+	 * Returns: %TRUE when the view moved or the action was a no-op scroll
+	 */
+	g_signal_new_class_handler("run-action", G_TYPE_FROM_CLASS(klass),
+		G_SIGNAL_RUN_LAST | G_SIGNAL_ACTION, G_CALLBACK(on_run_action),
+		NULL, NULL, NULL, G_TYPE_BOOLEAN, 1, G_TYPE_INT);
 }
 
 static void
@@ -752,6 +787,340 @@ gst_scrollback_module_get_line_glyphs(
 
 	*cols_out = self->lines[ring_idx].cols;
 	return self->lines[ring_idx].glyphs;
+}
+
+/* ===== JSON views (control socket and mcp) ===== */
+
+/*
+ * line_text:
+ *
+ * The UTF-8 text of history line @index (wide characters' spacer cells
+ * skipped, trailing blanks trimmed), or NULL when there is no such line.
+ */
+static gchar *
+line_text(
+	GstScrollbackModule *self,
+	gint                 index
+){
+	const GstGlyph *glyphs;
+	GString *text;
+	gint ncols;
+	gint x;
+
+	glyphs = gst_scrollback_module_get_line_glyphs(self, index, &ncols);
+	if (glyphs == NULL)
+		return NULL;
+	text = g_string_new(NULL);
+	for (x = 0; x < ncols; x++) {
+		gchar buf[8];
+
+		if (gst_glyph_is_dummy(&glyphs[x]))
+			continue;
+		g_string_append(text, gst_glyph_get_text(&glyphs[x], buf));
+	}
+
+	/* History rows are padded to the screen width: drop the padding. */
+	while (text->len > 0 && text->str[text->len - 1] == ' ')
+		g_string_truncate(text, text->len - 1);
+	return g_string_free(text, FALSE);
+}
+
+/**
+ * gst_scrollback_module_read_json:
+ * @self: A #GstScrollbackModule
+ * @offset: the first line, 0 = the most recent
+ * @count: how many lines (1 to 1000)
+ *
+ * History lines as JSON: `{total_lines, offset, count, lines}`, newest
+ * first. @offset and @count are clamped to the history.
+ *
+ * Returns: (transfer full): the lines
+ */
+JsonNode *
+gst_scrollback_module_read_json(
+	GstScrollbackModule *self,
+	gint                 offset,
+	gint                 count
+){
+	g_autoptr(JsonBuilder) b = NULL;
+	gint total;
+	gint i;
+
+	g_return_val_if_fail(GST_IS_SCROLLBACK_MODULE(self), NULL);
+
+	total = self->count;
+	offset = CLAMP(offset, 0, total);
+	count = CLAMP(count, 1, 1000);
+	if (offset + count > total)
+		count = total - offset;
+
+	b = json_builder_new();
+	json_builder_begin_object(b);
+	json_builder_set_member_name(b, "total_lines");
+	json_builder_add_int_value(b, total);
+	json_builder_set_member_name(b, "offset");
+	json_builder_add_int_value(b, offset);
+	json_builder_set_member_name(b, "count");
+	json_builder_add_int_value(b, count);
+	json_builder_set_member_name(b, "lines");
+	json_builder_begin_array(b);
+	for (i = 0; i < count; i++) {
+		g_autofree gchar *text = NULL;
+
+		text = line_text(self, offset + i);
+		json_builder_add_string_value(b, text != NULL ? text : "");
+	}
+	json_builder_end_array(b);
+	json_builder_end_object(b);
+	return json_builder_get_root(b);
+}
+
+/**
+ * gst_scrollback_module_search_json:
+ * @self: A #GstScrollbackModule
+ * @pattern: a regular expression
+ * @caseless: match case-insensitively
+ * @max_results: the most matches to return (1 to 500)
+ * @error: return location for a #GError
+ *
+ * Searches the history, newest line first: `{pattern, total_lines,
+ * matches: [{line_index, text, match_start, match_end}], match_count}`.
+ * Match positions are byte offsets into `text`.
+ *
+ * Returns: (transfer full) (nullable): the matches, or %NULL with @error
+ *   (%G_IO_ERROR_INVALID_ARGUMENT) for a bad pattern
+ */
+JsonNode *
+gst_scrollback_module_search_json(
+	GstScrollbackModule  *self,
+	const gchar          *pattern,
+	gboolean              caseless,
+	gint                  max_results,
+	GError              **error
+){
+	g_autoptr(JsonBuilder) b = NULL;
+	g_autoptr(GRegex) regex = NULL;
+	g_autoptr(GError) local = NULL;
+	gint found;
+	gint i;
+
+	g_return_val_if_fail(GST_IS_SCROLLBACK_MODULE(self), NULL);
+	g_return_val_if_fail(pattern != NULL, NULL);
+
+	regex = g_regex_new(pattern, caseless ? G_REGEX_CASELESS : 0, 0, &local);
+	if (regex == NULL) {
+		g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+			"invalid regex: %s", local->message);
+		return NULL;
+	}
+	max_results = CLAMP(max_results, 1, 500);
+
+	b = json_builder_new();
+	json_builder_begin_object(b);
+	json_builder_set_member_name(b, "pattern");
+	json_builder_add_string_value(b, pattern);
+	json_builder_set_member_name(b, "total_lines");
+	json_builder_add_int_value(b, self->count);
+	json_builder_set_member_name(b, "matches");
+	json_builder_begin_array(b);
+	found = 0;
+	for (i = 0; i < self->count && found < max_results; i++) {
+		g_autofree gchar *text = NULL;
+		GMatchInfo *match_info;
+
+		text = line_text(self, i);
+		if (text == NULL)
+			continue;
+		match_info = NULL;
+		if (g_regex_match(regex, text, 0, &match_info)) {
+			gint start;
+			gint end;
+
+			g_match_info_fetch_pos(match_info, 0, &start, &end);
+			json_builder_begin_object(b);
+			json_builder_set_member_name(b, "line_index");
+			json_builder_add_int_value(b, i);
+			json_builder_set_member_name(b, "text");
+			json_builder_add_string_value(b, text);
+			json_builder_set_member_name(b, "match_start");
+			json_builder_add_int_value(b, start);
+			json_builder_set_member_name(b, "match_end");
+			json_builder_add_int_value(b, end);
+			json_builder_end_object(b);
+			found++;
+		}
+		g_match_info_free(match_info);
+	}
+	json_builder_end_array(b);
+	json_builder_set_member_name(b, "match_count");
+	json_builder_add_int_value(b, found);
+	json_builder_end_object(b);
+	return json_builder_get_root(b);
+}
+
+/* ===== Control methods: scrollback.read, .search, .scroll ===== */
+
+/* An integer parameter, or @fallback when absent. */
+static gboolean
+param_int(
+	JsonObject  *params,
+	const gchar *name,
+	gint        *out,
+	gint         fallback
+){
+	JsonNode *node;
+
+	*out = fallback;
+	if (!json_object_has_member(params, name))
+		return TRUE;
+	node = json_object_get_member(params, name);
+	if (JSON_NODE_HOLDS_NULL(node))
+		return TRUE;
+	if (!JSON_NODE_HOLDS_VALUE(node) || (json_node_get_value_type(node) != G_TYPE_INT64 &&
+	    json_node_get_value_type(node) != G_TYPE_DOUBLE))
+		return FALSE;
+	*out = (gint)json_node_get_int(node);
+	return TRUE;
+}
+
+/* {offset, total_lines}: where the view is now. */
+static JsonNode *
+view_node(GstScrollbackModule *self)
+{
+	g_autoptr(JsonBuilder) b = NULL;
+
+	b = json_builder_new();
+	json_builder_begin_object(b);
+	json_builder_set_member_name(b, "offset");
+	json_builder_add_int_value(b, self->scroll_offset);
+	json_builder_set_member_name(b, "total_lines");
+	json_builder_add_int_value(b, self->count);
+	json_builder_end_object(b);
+	return json_builder_get_root(b);
+}
+
+static void
+m_scrollback_read(
+	GstControlServer     *server,
+	GstControlInvocation *inv,
+	gpointer              data
+){
+	GstScrollbackModule *self;
+	JsonObject *params;
+	gint offset;
+	gint count;
+
+	(void)server;
+	self = GST_SCROLLBACK_MODULE(data);
+	params = gst_control_invocation_get_params(inv);
+	if (!param_int(params, "offset", &offset, 0) ||
+	    !param_int(params, "count", &count, 100)) {
+		gst_control_invocation_return_error_literal(inv,
+			GST_CONTROL_ERROR_INVALID_PARAMS, "'offset' and 'count' must be integers");
+		return;
+	}
+	gst_control_invocation_return_value(inv,
+		gst_scrollback_module_read_json(self, offset, count));
+}
+
+static void
+m_scrollback_search(
+	GstControlServer     *server,
+	GstControlInvocation *inv,
+	gpointer              data
+){
+	GstScrollbackModule *self;
+	JsonObject *params;
+	JsonNode *result;
+	GError *error;
+	const gchar *pattern;
+	gboolean caseless;
+	gint limit;
+
+	(void)server;
+	self = GST_SCROLLBACK_MODULE(data);
+	params = gst_control_invocation_get_params(inv);
+	error = NULL;
+	pattern = json_object_get_string_member_with_default(params, "pattern", NULL);
+	if (pattern == NULL || *pattern == '\0') {
+		gst_control_invocation_return_error_literal(inv,
+			GST_CONTROL_ERROR_INVALID_PARAMS, "missing 'pattern'");
+		return;
+	}
+	if (!param_int(params, "limit", &limit, 50)) {
+		gst_control_invocation_return_error_literal(inv,
+			GST_CONTROL_ERROR_INVALID_PARAMS, "'limit' must be an integer");
+		return;
+	}
+	caseless = json_object_get_boolean_member_with_default(params, "ignore_case", TRUE);
+	result = gst_scrollback_module_search_json(self, pattern, caseless, limit, &error);
+	if (result == NULL) {
+		gst_control_invocation_return_gerror(inv, error);
+		g_error_free(error);
+		return;
+	}
+	gst_control_invocation_return_value(inv, result);
+}
+
+static void
+m_scrollback_scroll(
+	GstControlServer     *server,
+	GstControlInvocation *inv,
+	gpointer              data
+){
+	GstScrollbackModule *self;
+	JsonObject *params;
+	const gchar *to;
+	gint lines;
+
+	(void)server;
+	self = GST_SCROLLBACK_MODULE(data);
+	params = gst_control_invocation_get_params(inv);
+	to = json_object_get_string_member_with_default(params, "to", NULL);
+
+	/* to: top / bottom (live); lines: +N older, -N newer. */
+	if (to != NULL) {
+		if (g_strcmp0(to, "top") == 0)
+			gst_scrollback_module_set_scroll_offset(self, self->count);
+		else if (g_strcmp0(to, "bottom") == 0 || g_strcmp0(to, "live") == 0)
+			gst_scrollback_module_set_scroll_offset(self, 0);
+		else {
+			gst_control_invocation_return_error(inv, GST_CONTROL_ERROR_INVALID_PARAMS,
+				"'to' must be top or bottom, not '%s'", to);
+			return;
+		}
+	} else if (param_int(params, "lines", &lines, 0)) {
+		gst_scrollback_module_set_scroll_offset(self, self->scroll_offset + lines);
+	} else {
+		gst_control_invocation_return_error_literal(inv,
+			GST_CONTROL_ERROR_INVALID_PARAMS, "'lines' must be an integer");
+		return;
+	}
+	gst_control_invocation_return_value(inv, view_node(self));
+}
+
+static void
+gst_scrollback_module_register_methods(
+	GstControlProvider *provider,
+	GstControlServer   *server
+){
+	gst_control_server_add_method(server, "scrollback.read",
+		"History lines, newest first", "{offset?: int (0), count?: int (100, max 1000)}",
+		m_scrollback_read, provider, NULL);
+	gst_control_server_add_method(server, "scrollback.search",
+		"Regex search through the history, newest first",
+		"{pattern: string, limit?: int (50), ignore_case?: bool (true)}",
+		m_scrollback_search, provider, NULL);
+	gst_control_server_add_method(server, "scrollback.scroll",
+		"Move the history view; answers {offset, total_lines}",
+		"{to?: top|bottom, lines?: int (+older, -newer)}",
+		m_scrollback_scroll, provider, NULL);
+}
+
+static void
+gst_scrollback_module_control_init(GstControlProviderInterface *iface)
+{
+	iface->register_methods = gst_scrollback_module_register_methods;
 }
 
 G_MODULE_EXPORT GType

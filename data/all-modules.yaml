@@ -14,6 +14,11 @@ terminal:
   # Real executable; must wait for the file, with no shell expansion.
   editor: emacsclient
 
+# The control socket, named so tests can use gstctl -i all-modules.
+control:
+  enabled: true
+  name: all-modules
+
 # Built-in configurable bindings: Ctrl+Shift+y = copy-command-output,
 # Ctrl+Shift+o = export-command-output. A keybinds map replaces defaults.
 modules:

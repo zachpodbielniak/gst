@@ -77,6 +77,10 @@ gst_config_init(void)
 	/* gst_config_set_min_latency(config, 8); */
 	/* gst_config_set_max_latency(config, 33); */
 
+	/* --- Control socket (gstctl) --- */
+	/* gst_config_set_control_enabled(config, TRUE); */
+	/* gst_config_set_control_name(config, "work"); */
+
 	/* --- Keybinds (append to existing, or clear first) --- */
 	/* gst_config_clear_keybinds(config); */
 	/* gst_config_add_keybind(config, "Ctrl+Shift+c", "clipboard_copy"); */

@@ -1,0 +1,79 @@
+# ~/.config/gst/config.yaml - a complete starting point
+# Full reference: docs/configuration.org. Restart gst after editing.
+
+terminal:
+  shell: /bin/bash
+  editor: emacsclient          # must wait for the file (export-command-output)
+  term: gst-256color
+  tabspaces: 8
+
+window:
+  title: gst
+  geometry: 100x30
+  border: 2
+
+font:
+  primary: "JetBrains Mono:pixelsize=14"
+  fallback:
+    - "Noto Color Emoji:pixelsize=14"
+    - "Symbols Nerd Font:pixelsize=14"
+
+colors:
+  foreground: "#cdd6f4"
+  background: "#1e1e2e"
+  cursor_fg: "#1e1e2e"
+  cursor_bg: "#f5e0dc"
+
+cursor:
+  shape: bar                   # block, underline, bar
+  blink: true
+  blink_rate: 600
+
+# The control socket: `gstctl -i main ...`
+control:
+  enabled: true
+  name: main
+
+# A keybinds map REPLACES the defaults: keep the ones you want.
+keybinds:
+  "Ctrl+Shift+c": clipboard_copy
+  "Ctrl+Shift+v": clipboard_paste
+  "Shift+Insert": paste_primary
+  "Shift+Page_Up": scroll_up
+  "Shift+Page_Down": scroll_down
+  "Shift+Home": scroll_top
+  "Shift+End": scroll_bottom
+  "Ctrl+Shift+plus": zoom_in
+  "Ctrl+Shift+minus": zoom_out
+  "Ctrl+Shift+0": zoom_reset
+  "Ctrl+Shift+y": copy-command-output
+  "Ctrl+Shift+o": export-command-output
+
+modules:
+  scrollback:
+    enabled: true
+    lines: 20000
+    mouse_scroll_lines: 3
+  urlclick:
+    enabled: true
+    opener: xdg-open
+    modifiers: Ctrl
+  shell_integration:           # prompt marks, gstctl prompts / last-output
+    enabled: true
+    mark_prompts: true
+    show_exit_code: true
+  osc7:
+    enabled: true
+  progress:
+    enabled: true
+  notify:
+    enabled: true
+    suppress_focused: true
+  sync_update:
+    enabled: true
+  boxdraw:
+    enabled: true
+  dynamic_colors:
+    enabled: true
+  clipboard:
+    enabled: true

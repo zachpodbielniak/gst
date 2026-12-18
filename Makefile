@@ -14,7 +14,7 @@
 #   make ASAN=1    - Build with AddressSanitizer
 
 .DEFAULT_GOAL := all
-.PHONY: all lib gst gir modules test tests deps check-deps
+.PHONY: all lib gst gstctl gir modules test tests deps check-deps
 
 # Include configuration
 include config.mk
@@ -65,7 +65,13 @@ LIB_SRCS := \
 	src/interfaces/gst-escape-handler.c \
 	src/interfaces/gst-selection-handler.c \
 	src/util/gst-utf8.c \
-	src/util/gst-base64.c
+	src/util/gst-base64.c \
+	src/util/gst-runtime-dir.c \
+	src/util/gst-introspect.c \
+	src/control/gst-control-server.c \
+	src/control/gst-control-methods.c \
+	src/control/gst-control-provider.c \
+	src/control/gst-control-client.c
 
 # The cairo-ft font cache is shared by the Wayland and LRG backends.
 GST_NEED_CAIRO_FONT := 0
@@ -137,7 +143,12 @@ LIB_HDRS := \
 	src/interfaces/gst-escape-handler.h \
 	src/interfaces/gst-selection-handler.h \
 	src/util/gst-utf8.h \
-	src/util/gst-base64.h
+	src/util/gst-base64.h \
+	src/util/gst-runtime-dir.h \
+	src/util/gst-introspect.h \
+	src/control/gst-control-server.h \
+	src/control/gst-control-provider.h \
+	src/control/gst-control-client.h
 
 # cairo-ft font cache header (shared by Wayland and LRG)
 ifeq ($(GST_NEED_CAIRO_FONT),1)
@@ -168,15 +179,8 @@ $(LRG_GRAYLIB_LIB) $(LRG_RAYLIB_LIB):
 	$(MAKE) -C $(GRAYLIB_DIR) lib
 $(OUTDIR)/$(LIB_SHARED_FULL): $(LRG_GRAYLIB_LIB) $(LRG_RAYLIB_LIB)
 
-# The LRG sources #include <graylib.h>, which pulls in graylib's GENERATED
-# grl-version.h / config.h. Building the archive also generates those headers,
-# so make every LRG object order-only depend on it: graylib is built before
-# these objects compile (even under parallel make), but a newer archive
-# timestamp does not force needless recompiles.
-$(OBJDIR)/rendering/gst-grl-font-cache.o: | $(LRG_GRAYLIB_LIB)
-$(OBJDIR)/rendering/gst-lrg-render-context.o: | $(LRG_GRAYLIB_LIB)
-$(OBJDIR)/rendering/gst-lrg-renderer.o: | $(LRG_GRAYLIB_LIB)
-$(OBJDIR)/window/gst-lrg-window.o: | $(LRG_GRAYLIB_LIB)
+# The objects' order-only dependency on the archive (graylib generates
+# grl-version.h) follows the object lists below.
 endif
 
 # yaml-glib sources (built-in dependency)
@@ -237,13 +241,22 @@ YAMLGLIB_OBJS := $(patsubst deps/%.c,$(OBJDIR)/deps/%.o,$(YAMLGLIB_SRCS))
 CRISPY_OBJS := $(patsubst deps/%.c,$(OBJDIR)/deps/%.o,$(CRISPY_SRCS))
 MAIN_OBJ := $(OBJDIR)/main.o
 TEST_OBJS := $(patsubst tests/%.c,$(OBJDIR)/tests/%.o,$(TEST_SRCS))
+
+# LRG builds: graylib's archive build generates grl-version.h, which every
+# file including the LRG headers needs. Not only the LRG sources include
+# them (gst-render-context.c, main.c and the tests that compile main.c do,
+# under GST_HAVE_LRG_BACKEND), so every library object, main.o and the
+# test objects wait for the archive (order-only: no needless rebuilds).
+ifeq ($(LRG_AVAILABLE),1)
+$(LIB_OBJS) $(OBJDIR)/main.o $(TEST_OBJS): | $(LRG_GRAYLIB_LIB)
+endif
 TEST_BINS := $(patsubst tests/%.c,$(OUTDIR)/%,$(TEST_SRCS))
 
 # Include build rules
 include rules.mk
 
 # Default target
-all: deps lib gst
+all: deps lib gst gstctl
 ifeq ($(BUILD_MODULES),1)
 all: modules
 endif
@@ -262,6 +275,9 @@ lib: src/gst-version.h $(OUTDIR)/$(LIB_STATIC) $(OUTDIR)/$(LIB_SHARED_FULL) $(OU
 
 # Build the executable
 gst: lib $(OUTDIR)/gst
+
+# gstctl: the control-socket client, a thin binary over libgst.
+gstctl: lib $(OUTDIR)/gstctl
 
 # Build GIR/typelib
 gir: $(OUTDIR)/$(GIR_FILE) $(OUTDIR)/$(TYPELIB_FILE)
@@ -304,7 +320,7 @@ modules: lib $(OUTDIR)/modules
 # Build and run tests
 tests: test
 
-test: lib $(TEST_BINS)
+test: lib gstctl $(TEST_BINS)
 ifeq ($(MCP_AVAILABLE),1)
 test: modules
 endif
@@ -319,6 +335,14 @@ endif
 			failed=$$((failed + 1)); \
 		fi \
 	done; \
+	echo "  Running test-skill.sh..."; \
+	if bash tests/test-skill.sh $(OUTDIR) >/dev/null; then \
+		echo "    PASS"; \
+	else \
+		bash tests/test-skill.sh $(OUTDIR) | grep '^FAIL'; \
+		echo "    FAIL"; \
+		failed=$$((failed + 1)); \
+	fi; \
 	if [ $$failed -gt 0 ]; then \
 		echo "$$failed test(s) failed"; \
 		exit 1; \
@@ -350,6 +374,10 @@ $(OBJDIR)/tests/test-graphics-consumers.o: tests/test-graphics-consumers.c $(wil
 
 $(OUTDIR)/test-graphics-consumers: $(OBJDIR)/tests/test-graphics-consumers.o $(OUTDIR)/$(LIB_SHARED_FULL)
 	$(CC) -o $@ $< $(TEST_LDFLAGS) $(MCP_LDFLAGS) $(WEBVIEW_LDFLAGS)
+
+.PHONY: test-skill
+test-skill: gstctl
+	bash tests/test-skill.sh $(OUTDIR)
 
 .PHONY: test-backends
 test-backends: lib $(OUTDIR)/test-backend-visual
@@ -407,11 +435,14 @@ help:
 	@echo "  all        - Build library, executable, and modules (default)"
 	@echo "  lib        - Build static and shared libraries"
 	@echo "  gst        - Build the gst executable"
+	@echo "  gstctl     - Build the gstctl control-socket client"
 	@echo "  gir        - Generate GObject Introspection data"
 	@echo "  modules    - Build all modules"
 	@echo "  test/tests - Build and run the test suite"
 	@echo "  test-backends - Run isolated graphical tests (BACKEND_TEST_ARGS=--require for CI)"
-	@echo "  install    - Install to PREFIX ($(PREFIX))"
+	@echo "  install    - Install to PREFIX ($(PREFIX)): gst, gstctl, completion, man pages"
+	@echo "  install-skill - Install the /gst agent skill (~/.agents, ~/.claude, ~/.grok; SKILLS_LINK=1 links)"
+	@echo "  test-skill - Check the /gst agent skill against the built tree"
 	@echo "  uninstall  - Remove installed files"
 	@echo "  clean      - Remove build artifacts"
 	@echo "  clean-all  - Remove all build directories"

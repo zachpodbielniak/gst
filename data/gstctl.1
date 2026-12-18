@@ -1,0 +1,229 @@
+.\" gstctl.1 - drive a running gst
+.\" Copyright (C) 2026 Zach Podbielniak
+.\" SPDX-License-Identifier: AGPL-3.0-or-later
+.\"
+.\" The .TH version is a version touch point (AGENTS.md, Versioning).
+.TH GSTCTL 1 "2026-12-18" "gst 0.4.12" "User Commands"
+.SH NAME
+gstctl \- drive a running gst from the shell
+.SH SYNOPSIS
+.B gstctl
+.RI [ OPTION ...]
+.I COMMAND
+.RI [ ARGUMENTS ...]
+.SH DESCRIPTION
+.B gstctl
+talks to the control socket every
+.BR gst (1)
+opens: it types into the shell, presses keys, reads the screen and the
+history, waits for a command and exits with its status, runs actions,
+takes screenshots, reads the configuration, toggles modules and follows
+events.
+.PP
+The instance is, in this order: the socket of
+.BR \-S ,
+the instance of
+.B \-i
+(else
+.BR $GST_INSTANCE ),
+the only one running, else the most recently focused one.
+.SH OPTIONS
+.TP
+.BR \-i ", " \-\-instance " \fIID\fR"
+The instance: a pid, a
+.B control.name
+or a runtime directory id.
+.TP
+.BR \-S ", " \-\-socket " \fIPATH\fR"
+A control socket instead of an instance.
+.TP
+.BR \-a ", " \-\-all
+Send the command to every running instance.
+.TP
+.BR \-j ", " \-\-json
+Print results as JSON, one line.
+.TP
+.BR \-p ", " \-\-pretty
+Indent JSON.
+.TP
+.BR \-T ", " \-\-timeout " \fIS\fR"
+Seconds to wait for a reply (default 30; 0 waits forever).
+.B wait
+and
+.B send \-\-wait
+wait forever unless this is given.
+.TP
+.BR \-q ", " \-\-quiet
+Print nothing on success.
+.TP
+.BR \-\-completion " bash"
+Print the bash completion script.
+.TP
+.BR \-V ", " \-\-version
+Print the version.
+.TP
+.B \-\-license
+Print the license.
+.TP
+.BR \-h ", " \-\-help
+Print the help with every command and examples.
+.PP
+Options may come before or after the command;
+.B \-\-
+ends them. After
+.B call
+and
+.B keys
+every word belongs to the command.
+.SH COMMANDS
+.TP
+.BR list " [\-\-names]"
+The running instances.
+.TP
+.B info
+Pid, version, backend, name, socket, size, title, directory, shell.
+.TP
+.BR send " \fITEXT\fR... [\-\-enter] [\-\-paste] [\-\-wait]"
+Type
+.I TEXT
+into the shell;
+.B \-\-enter
+adds Return,
+.B \-\-paste
+brackets it,
+.B \-\-wait
+returns when the command finishes and exits with its status.
+.TP
+.BR keys " \fIKEY\fR..."
+Press keys for the program: C\-c, M\-x, S\-Tab, Up, Enter, F5,
+Ctrl+Shift+t, a.
+.TP
+.BR screen " [\-\-attrs]"
+The visible screen as text.
+.TP
+.BR scrollback " [\fIN\fR] [\-\-offset \fIN\fR]"
+The last N history lines, oldest first (scrollback module).
+.TP
+.BR search " \fIPATTERN\fR [\-\-limit \fIN\fR] [\-\-case]"
+Regex search through the history.
+.TP
+.BR scroll " up|down [\fIN\fR], " scroll " top|bottom"
+Move the history view.
+.TP
+.BR cursor ", " cell " \fIROW COL\fR"
+The cursor; one cell's character, colours and attributes.
+.TP
+.BR title " [\fITITLE\fR...]"
+Print the title, or set it.
+.TP
+.B cwd
+The shell's directory (OSC 7, else /proc).
+.TP
+.BR fg ", " idle ", " pty
+The foreground process; idle or busy; the PTY.
+.TP
+.B status
+The OSC 133 command state.
+.TP
+.BR wait " [\-\-if\-running]"
+Wait for the next command to finish and exit with its status.
+.TP
+.BR prompts ", " last\-output
+The prompts with their exit statuses; the last command's output
+(shell_integration module).
+.TP
+.B progress
+The OSC 9;4 progress (progress module).
+.TP
+.BR resize " \fICOLS\fRx\fIROWS\fR"
+Resize the terminal.
+.TP
+.B window
+Backend, size, title, visibility.
+.TP
+.BR urls " [\-\-pattern \fIRE\fR]"
+The URLs on the screen.
+.TP
+.BR screenshot " \fIFILE\fR"
+Write a PNG of the window.
+.TP
+.BR actions " [\-\-names], " action " \fINAME\fR"
+List, run a key-binding action.
+.TP
+.BR zoom " in|out|reset"
+Change the font size.
+.TP
+.BR clipboard " \fITEXT\fR... [\-\-primary]"
+Put text on the clipboard.
+.TP
+.BR config " [\fIKEY\fR [\fIVALUE\fR]]"
+The configuration or one dotted key; KEY VALUE sets window.title or
+window.opacity.
+.TP
+.BR modules " [\-\-names], " module " \fINAME\fR [on|off]"
+List, switch modules.
+.TP
+.BR methods " [\-\-names]"
+Every method of the socket.
+.TP
+.BR watch " [\fITOPIC\fR...]"
+Print events (title, cwd, bell, focus, resize, child, command, progress,
+notify; output only when named) until interrupted.
+.TP
+.BR call " \fIMETHOD\fR [\fIJSON\fR|\fIK\fR=\fIV\fR...]"
+A raw JSON-RPC call.
+.TP
+.BR help " [\fICOMMAND\fR|\-\-names]"
+The help, one command, or the command names.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+The command failed (the instance said why).
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+No instance, or it could not be reached.
+.TP
+.B 4
+Refused.
+.PP
+.B wait
+and
+.B send \-\-wait
+exit with the finished command's status instead (0 when the shell sent
+none).
+.SH ENVIRONMENT
+.TP
+.B GST_INSTANCE
+The default for
+.BR \-i .
+.TP
+.B XDG_RUNTIME_DIR
+Where instances are found
+.RI ( gst/<pid>-XXXXXX/control.sock ,
+.IR gst/<name>.sock ).
+.SH EXAMPLES
+.nf
+gstctl list
+gstctl send 'make \-j8' \-\-enter \-\-wait && echo built
+gstctl keys C\-c
+gstctl screen | rg error
+gstctl scrollback 200 > history.txt
+gstctl \-j fg | yq \-p json '.command'
+gstctl screenshot shot.png
+gstctl watch command cwd
+gstctl \-i work send 'git status' \-\-enter
+gstctl call term.send text='ls \-la' enter=true
+source <(gstctl \-\-completion bash)
+.fi
+.SH SEE ALSO
+.BR gst (1)
+.PP
+docs/gstctl.org and docs/control.org in the source tree.
+.SH LICENSE
+AGPL-3.0-or-later. Copyright (C) 2026 Zach Podbielniak.

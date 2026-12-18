@@ -87,6 +87,17 @@ The =--modules= flag works with both =--generate-yaml-config= and =--generate-c-
 
 See [[file:modules/mcp.org][MCP Module]] for details.
 
+*** Control Socket
+:PROPERTIES:
+:CUSTOM_ID: control-socket
+:END:
+| Flag             | Argument | Description                                                                 |
+|------------------+----------+-----------------------------------------------------------------------------|
+| =--control-name= | =NAME=   | Name this instance for =gstctl -i NAME= (overrides =control.name=)          |
+| =--no-control=   |          | Do not open the control socket (overrides =control.enabled=)               |
+
+Every gst opens a control socket (=$XDG_RUNTIME_DIR/gst/<pid>-XXXXXX/control.sock=) that [[file:gstctl.org][gstctl]] drives; see [[file:control.org][the control socket]].
+
 ** Examples
 :PROPERTIES:
 :CUSTOM_ID: examples
@@ -127,6 +138,10 @@ gst --list-modules
 
 # Start with named MCP socket
 gst --mcp-socket myproject
+
+# Name the instance for gstctl, then drive it
+gst --control-name build &
+gstctl -i build send 'make' --enter --wait
 #+end_src
 
 ** Environment Variables
@@ -141,7 +156,7 @@ gst --mcp-socket myproject
 | =WAYLAND_DISPLAY=     | If set, GST auto-selects the Wayland backend                         |
 | =SHELL=               | Used as the default shell if =terminal.shell= is not configured      |
 | =XDG_CONFIG_HOME=     | Base directory for user config (default: =~/.config=)                |
-| =XDG_RUNTIME_DIR=     | Directory for MCP unix sockets                                       |
+| =XDG_RUNTIME_DIR=     | Directory for the control socket (=gst/=) and MCP unix sockets       |
 
 ** Config Precedence
 :PROPERTIES:

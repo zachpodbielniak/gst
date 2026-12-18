@@ -142,6 +142,19 @@ function fish_postexec --on-event fish_postexec
 end
 #+end_src
 
+** Control Socket
+:PROPERTIES:
+:CUSTOM_ID: control-socket
+:END:
+While active, the module adds two methods to the [[file:../control.org][control socket]]:
+
+| Method              | Result                                                                  | gstctl               |
+|---------------------+-------------------------------------------------------------------------+----------------------|
+| =shell.prompts=     | ={count, prompts: [{index, row, command, finished, exit}]}=, oldest first (=limit?=, default 50) | =gstctl prompts=     |
+| =shell.last_output= | ={text, lines}=: the last finished command's output, as =copy-command-output= copies it | =gstctl last-output= |
+
+Waiting for commands (=gstctl wait=, =gstctl send --wait=, =command.wait=) does not need this module: the control server reads OSC 133 itself. The shell setup below is what both need.
+
 ** Notes
 :PROPERTIES:
 :CUSTOM_ID: notes

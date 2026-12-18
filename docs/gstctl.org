@@ -1,0 +1,166 @@
+#+TITLE: gstctl
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:CUSTOM_ID: overview
+:END:
+
+=gstctl= drives a running gst from the shell: type into it, press keys, read the screen and the history, wait for a command and get its exit status, run actions, take a screenshot, read the config, toggle modules, and follow events. It talks to the control socket every gst opens (see [[file:control.org][control.org]] for the protocol); it is a thin binary over =libgst=, installed next to =gst=.
+
+=gst= starts a new terminal; =gstctl= talks to one that runs.
+
+#+begin_example
+gstctl [OPTION...] COMMAND [ARGUMENTS...]
+#+end_example
+
+* Choosing an instance
+:PROPERTIES:
+:CUSTOM_ID: instance
+:END:
+
+In this order:
+
+1. =-S, --socket PATH=: that socket.
+2. =-i, --instance ID= (else =$GST_INSTANCE=): a pid, a =control.name= (or =--control-name=), or a runtime directory id (=<pid>-XXXXXX=). Unknown: exit 3.
+3. The only running instance.
+4. Of several, the most recently focused one (=instance.info= =focused_at=: the last time its window gained focus or saw a key or button press).
+
+=-a, --all= sends the command to every running instance; the output is prefixed (=[NAME]= lines, or one ={"instance":..,"result":..}= JSON line each), and the exit status is the last failure.
+
+Name a terminal to address it as =gstctl -i build=: =control.name: build= in its config, or =gst --control-name build=. =gstctl list= shows the running instances.
+
+* Options
+:PROPERTIES:
+:CUSTOM_ID: options
+:END:
+
+| Option              | Effect                                                                 |
+|---------------------+------------------------------------------------------------------------|
+| =-i, --instance ID= | The instance (pid, name, directory id)                                 |
+| =-S, --socket PATH= | A socket path instead of an instance                                   |
+| =-a, --all=         | Every running instance                                                 |
+| =-j, --json=        | Print results as JSON, one line                                        |
+| =-p, --pretty=      | Indent JSON                                                            |
+| =-T, --timeout S=   | Seconds to wait for a reply (default 30; 0 waits forever). =wait= and =send --wait= wait forever unless =-T= is given; then the server's wait times out after S seconds |
+| =-q, --quiet=       | Print nothing on success                                               |
+| =--completion bash= | Print the bash completion script                                       |
+| =-V, --version=     | Print the version                                                      |
+| =--license=         | Print the license (AGPL-3.0-or-later)                                  |
+| =-h, --help=        | Help, with the commands and examples                                   |
+
+Options may come before or after the command; =--= ends them. After =call= every word is the command's own, and after =keys= every word is a key (put gstctl's options before those). Command flags (=--enter=, =--limit N=, …) come after the command; =--= among them makes the rest text (=gstctl send -- --version=).
+
+* Commands
+:PROPERTIES:
+:CUSTOM_ID: commands
+:END:
+
+| Command                                   | Method                       | What it does |
+|-------------------------------------------+------------------------------+--------------|
+| =list [--names]=                          | (local)                      | The running instances: pid, name, size, title; =--names= for completion |
+| =info=                                    | =instance.info=              | pid, version, backend, name, socket, size, title, cwd, shell pid, shell integration, focus time |
+| =send TEXT... [--enter] [--paste] [--wait]= | =term.send=                | Type TEXT (the words joined by spaces) into the shell; =--enter= adds Return, =--paste= brackets it when the program asked for bracketed paste, =--wait= returns when the command finishes and exits with its status. Silent on success |
+| =keys KEY...=                             | =term.keys=                  | Press keys for the program: =C-c=, =M-x=, =S-Tab=, =Up=, =Enter=, =F5=, =Ctrl+Shift+t=, =a= (see [[file:control.org::#keys][Keys]]). Silent on success |
+| =screen [--attrs]=                        | =term.text= / =term.screen=  | The visible screen as text (trailing blanks trimmed); =--attrs= adds each line's cells with colours; =-j= gives the =term.screen= object |
+| =scrollback [N] [--offset N]=             | =scrollback.read=            | The last N history lines (default 100), oldest first as the terminal showed them; needs the scrollback module |
+| =search PATTERN [--limit N] [--case]=     | =scrollback.search=          | Regex search through the history, newest first: =INDEX: LINE=; case-insensitive unless =--case= |
+| =scroll up\vert{}down [N]=, =scroll top\vert{}bottom= | =scrollback.scroll= | Move the history view N lines (default 10), to its top, or back to the live screen |
+| =cursor=                                  | =term.cursor=                | Row, column, character under it, visibility, shape |
+| =cell ROW COL=                            | =term.cell=                  | One cell's character, codepoint, colours and attributes |
+| =title [TITLE...]=                        | =term.title=                 | Print the title, or set it (as OSC 2 would) and print it |
+| =cwd=                                     | =term.cwd=                   | The shell's directory: its last OSC 7, else =/proc/PID/cwd= of the foreground process |
+| =fg=                                      | =process.foreground=         | =PID<TAB>COMMAND<TAB>CMDLINE= of the foreground process |
+| =idle=                                    | =process.idle=               | =idle= when the shell is in the foreground, else =busy= |
+| =pty=                                     | =pty.info=                   | Size, child pid, running, slave device |
+| =status=                                  | =command.state=              | The OSC 133 command state: running, finished count, last exit status |
+| =wait [--if-running]=                     | =command.wait=               | Wait for the next command to finish and exit with its status; =--if-running= returns at once when the shell is idle |
+| =prompts=                                 | =shell.prompts=              | =INDEX STATUS COMMAND= per prompt (=ok=, =fail=, =-= running); needs shell_integration |
+| =last-output=                             | =shell.last_output=          | The output of the last finished command; needs shell_integration |
+| =progress=                                | =progress.get=               | The OSC 9;4 progress; needs the progress module |
+| =resize COLSxROWS=                        | =term.resize=                | Resize the terminal (the window follows) |
+| =window=                                  | =window.info=                | Backend, size in pixels, title, visibility |
+| =urls [--pattern RE]=                     | =window.urls=                | =ROW:COL<TAB>URL= for each URL on the screen |
+| =screenshot FILE=                         | =window.screenshot=          | Write a PNG of the window (FILE relative to your shell's directory); prints the path |
+| =actions [--names]=                       | =actions.list=               | Every key-binding action |
+| =action NAME=                             | =action.run=                 | Run an action as its key binding would (=zoom-in=, =clipboard_paste=, =scroll_top=, =copy-command-output=) |
+| =zoom in\vert{}out\vert{}reset=           | =zoom=                       | Change the font size |
+| =clipboard TEXT... [--primary]=           | =clipboard.set=              | Put TEXT on the clipboard (=--primary=: the primary selection) |
+| =config [KEY [VALUE...]]=                 | =config.get= / =config.set=  | The configuration, or one dotted key (=modules.scrollback.lines=); KEY VALUE sets =window.title= or =window.opacity= |
+| =modules [--names]=                       | =modules.list=               | =NAME on/off DESCRIPTION= per loaded module |
+| =module NAME [on\vert{}off]=              | =modules.toggle=             | Switch a module (no on/off: flip) |
+| =methods [--names]=                       | =methods.list=               | Every method of the socket, with its provider module |
+| =watch [TOPIC...]=                        | =events.subscribe=           | Print events (=title=, =cwd=, =bell=, =focus=, =resize=, =child=, =command=, =progress=, =notify=; =output= only when named) until interrupted: =[topic] event key: value ...=, or JSON lines with =-j=; ends quietly when gst quits |
+| =call METHOD [JSON\vert{}K=V...]=         | any                          | A raw call; =K=V= values are JSON when they parse (=row=3=, =enter=true=), else strings; a ={...}= argument merges in |
+| =help [COMMAND\vert{}--names]=            | (local)                      | The help, one command's usage and method, or the command names one per line (works without an instance) |
+
+* Exit status
+:PROPERTIES:
+:CUSTOM_ID: exit-status
+:END:
+
+| Code | Meaning |
+|------+---------|
+| 0    | ok |
+| 1    | the command failed (the instance said why, on stderr; with =-j= also as an =error= object on stdout) |
+| 2    | usage error |
+| 3    | no instance, or it could not be reached (or closed the connection) |
+| 4    | refused (permission denied) |
+
+=wait= and =send --wait= exit with the finished command's status instead (0 when the shell sent none; clamped to 0–255). A wait that fails (no shell integration, a timeout) is a failure, exit 1.
+
+* Examples
+:PROPERTIES:
+:CUSTOM_ID: examples
+:END:
+
+#+begin_example
+gstctl list
+gstctl send 'make -j8' --enter --wait && echo built
+gstctl keys C-c
+gstctl keys Up Enter
+gstctl screen | rg error
+gstctl scrollback 200 > history.txt
+gstctl search 'warning:' --limit 20
+gstctl -j fg | yq -p json '.command'
+gstctl cwd
+gstctl title 'build box'
+gstctl screenshot shot.png
+gstctl last-output | wc -l
+gstctl action copy-command-output
+gstctl zoom in
+gstctl config modules.scrollback.lines
+gstctl config window.opacity 0.85
+gstctl module transparency on
+gstctl watch command cwd
+gstctl -j watch output | yq -p json '.data.data' | base64 -d
+gstctl -i work send 'git status' --enter
+gstctl -a title
+gstctl call term.cursor
+gstctl call term.send text='ls -la' enter=true
+source <(gstctl --completion bash)
+#+end_example
+
+* Shell completion
+:PROPERTIES:
+:CUSTOM_ID: completion
+:END:
+
+=make install= installs the completion to =$(DATADIR)/bash-completion/completions/gstctl= (generated by =gstctl --completion bash=). It completes options, command names (=gstctl help --names=), instances after =-i= (=gstctl list --names=), action names, module names, method names after =call=, =zoom= and =scroll= words, common keys after =keys=, topics after =watch=, =on=/=off= and files.
+
+* Environment
+:PROPERTIES:
+:CUSTOM_ID: environment
+:END:
+
+| Variable          | Effect |
+|-------------------+--------|
+| =GST_INSTANCE=    | The default for =-i= |
+| =XDG_RUNTIME_DIR= | Where instances are found (=gst/<pid>-XXXXXX/control.sock=, =gst/<name>.sock=) |
+
+* AppImage
+:PROPERTIES:
+:CUSTOM_ID: appimage
+:END:
+
+The AppImage bundles =gstctl= as well: run it as =gst-x86_64.AppImage ctl COMMAND ...=, or through a symlink whose name starts with =gstctl=.

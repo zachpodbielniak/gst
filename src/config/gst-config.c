@@ -51,6 +51,7 @@ gst_config_dispose(GObject *object)
 
 	g_clear_pointer(&self->shell, g_free);
 	g_clear_pointer(&self->editor, g_free);
+	g_clear_pointer(&self->control_name, g_free);
 	g_clear_pointer(&self->term_name, g_free);
 	g_clear_pointer(&self->title, g_free);
 	g_clear_pointer(&self->font_primary, g_free);
@@ -124,6 +125,8 @@ gst_config_init(GstConfig *self)
 	env_shell = g_getenv("SHELL");
 	self->shell = g_strdup((env_shell != NULL) ? env_shell : "/bin/bash");
 	self->editor = g_strdup("emacsclient");
+	self->control_enabled = TRUE;
+	self->control_name = NULL;
 	self->term_name = g_strdup("st-256color");
 	self->tabspaces = 8;
 
@@ -789,6 +792,38 @@ load_selection_section(
 		}
 	}
 
+	return TRUE;
+}
+
+/*
+ * load_control_section:
+ *
+ * Parse the "control:" mapping: enabled (bool) and name (string).
+ */
+static gboolean
+load_control_section(
+	GstConfig   *self,
+	YamlMapping *root,
+	GError     **error
+){
+	YamlMapping *section;
+	const gchar *str_val;
+
+	(void)error;
+
+	section = yaml_mapping_get_mapping_member(root, "control");
+	if (section == NULL) {
+		return TRUE;
+	}
+	if (yaml_mapping_has_member(section, "enabled")) {
+		self->control_enabled = yaml_mapping_get_boolean_member(
+			section, "enabled");
+	}
+	if (yaml_mapping_has_member(section, "name")) {
+		str_val = yaml_mapping_get_string_member(section, "name");
+		gst_config_set_control_name(self,
+			(str_val != NULL && *str_val != '\0') ? str_val : NULL);
+	}
 	return TRUE;
 }
 
@@ -2044,6 +2079,9 @@ gst_config_load_from_file(
 	if (!load_draw_section(self, root_map, error)) {
 		return FALSE;
 	}
+	if (!load_control_section(self, root_map, error)) {
+		return FALSE;
+	}
 	if (!load_modules_section(self, root_map, error)) {
 		return FALSE;
 	}
@@ -2100,14 +2138,46 @@ gst_config_save_to_file(
 	GFile      *file,
 	GError    **error
 ){
-	g_autoptr(YamlBuilder) builder = NULL;
 	g_autoptr(YamlGenerator) generator = NULL;
-	YamlNode *root;
+	g_autoptr(YamlNode) root = NULL;
 
 	g_return_val_if_fail(GST_IS_CONFIG(self), FALSE);
 	g_return_val_if_fail(G_IS_FILE(file), FALSE);
 
 	/* Build the YAML document */
+	root = (YamlNode *)gst_config_to_yaml_node(self);
+	if (root == NULL) {
+		g_set_error(error, GST_CONFIG_ERROR,
+			GST_CONFIG_ERROR_IO,
+			"Failed to build YAML document");
+		return FALSE;
+	}
+
+	/* Generate output */
+	generator = yaml_generator_new();
+	yaml_generator_set_root(generator, root);
+	yaml_generator_set_indent(generator, 2);
+
+	return yaml_generator_to_gfile(generator, file, NULL, error);
+}
+
+/*
+ * gst_config_to_yaml_node:
+ * @self: A #GstConfig
+ *
+ * Builds the configuration as a YAML node tree (the document
+ * gst_config_save_to_file() writes).
+ *
+ * Returns: (transfer full) (nullable): the root mapping node
+ */
+gpointer
+gst_config_to_yaml_node(GstConfig *self)
+{
+	g_autoptr(YamlBuilder) builder = NULL;
+	YamlNode *root;
+
+	g_return_val_if_fail(GST_IS_CONFIG(self), NULL);
+
 	builder = yaml_builder_new();
 
 	yaml_builder_begin_mapping(builder);
@@ -2124,26 +2194,28 @@ gst_config_save_to_file(
 	SAVE_MOD_INT(builder, "min_latency", self->min_latency);
 	SAVE_MOD_INT(builder, "max_latency", self->max_latency);
 	yaml_builder_end_mapping(builder);
+
+	/* The control socket (since 0.5.0). */
+	yaml_builder_set_member_name(builder, "control");
+	yaml_builder_begin_mapping(builder);
+	yaml_builder_set_member_name(builder, "enabled");
+	yaml_builder_add_boolean_value(builder, self->control_enabled);
+	yaml_builder_set_member_name(builder, "name");
+	if (self->control_name != NULL)
+		yaml_builder_add_string_value(builder, self->control_name);
+	else
+		yaml_builder_add_null_value(builder);
+	yaml_builder_end_mapping(builder);
+
 	build_modules_section(self, builder);
 	build_bindings_section(self, builder, FALSE);
 	build_bindings_section(self, builder, TRUE);
 
 	yaml_builder_end_mapping(builder);
 
-	/* Generate output */
+	/* The builder owns its root: take our own reference. */
 	root = yaml_builder_get_root(builder);
-	if (root == NULL) {
-		g_set_error(error, GST_CONFIG_ERROR,
-			GST_CONFIG_ERROR_IO,
-			"Failed to build YAML document");
-		return FALSE;
-	}
-
-	generator = yaml_generator_new();
-	yaml_generator_set_root(generator, root);
-	yaml_generator_set_indent(generator, 2);
-
-	return yaml_generator_to_gfile(generator, file, NULL, error);
+	return (root != NULL) ? (gpointer)yaml_node_ref(root) : NULL;
 }
 
 /**
@@ -3024,4 +3096,62 @@ gst_config_clear_mousebinds(GstConfig *self)
 	g_return_if_fail(GST_IS_CONFIG(self));
 
 	g_array_set_size(self->mousebinds, 0);
+}
+
+/*
+ * gst_config_get_control_enabled:
+ * @self: A #GstConfig
+ *
+ * Returns: whether the control socket is enabled
+ */
+gboolean
+gst_config_get_control_enabled(GstConfig *self)
+{
+	g_return_val_if_fail(GST_IS_CONFIG(self), TRUE);
+	return self->control_enabled;
+}
+
+/*
+ * gst_config_set_control_enabled:
+ * @self: A #GstConfig
+ * @enabled: whether to open a control socket
+ */
+void
+gst_config_set_control_enabled(
+	GstConfig *self,
+	gboolean   enabled
+){
+	g_return_if_fail(GST_IS_CONFIG(self));
+	self->control_enabled = enabled;
+}
+
+/*
+ * gst_config_get_control_name:
+ * @self: A #GstConfig
+ *
+ * Returns: (transfer none) (nullable): the instance name
+ */
+const gchar *
+gst_config_get_control_name(GstConfig *self)
+{
+	g_return_val_if_fail(GST_IS_CONFIG(self), NULL);
+	return self->control_name;
+}
+
+/*
+ * gst_config_set_control_name:
+ * @self: A #GstConfig
+ * @name: (nullable): the instance name
+ */
+void
+gst_config_set_control_name(
+	GstConfig   *self,
+	const gchar *name
+){
+	gchar *copy;
+
+	g_return_if_fail(GST_IS_CONFIG(self));
+	copy = g_strdup(name);
+	g_free(self->control_name);
+	self->control_name = copy;
 }

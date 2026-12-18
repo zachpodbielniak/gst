@@ -1,0 +1,70 @@
+/*
+ * ~/.config/gst/config.c - a complete starting point
+ *
+ * Compiled with crispy at start; runs after the YAML and wins.
+ * Check it with `gst --recompile`. Reference: docs/c-config.org.
+ */
+
+#include <gst/gst.h>
+
+/* The default bindings, plus copy/export of the last command's output. */
+static void
+setup_keybinds(GstConfig *config)
+{
+	gst_config_clear_keybinds(config);
+	gst_config_add_keybind(config, "Ctrl+Shift+c", "clipboard_copy");
+	gst_config_add_keybind(config, "Ctrl+Shift+v", "clipboard_paste");
+	gst_config_add_keybind(config, "Shift+Insert", "paste_primary");
+	gst_config_add_keybind(config, "Shift+Page_Up", "scroll_up");
+	gst_config_add_keybind(config, "Shift+Page_Down", "scroll_down");
+	gst_config_add_keybind(config, "Shift+Home", "scroll_top");
+	gst_config_add_keybind(config, "Shift+End", "scroll_bottom");
+	gst_config_add_keybind(config, "Ctrl+Shift+plus", "zoom_in");
+	gst_config_add_keybind(config, "Ctrl+Shift+minus", "zoom_out");
+	gst_config_add_keybind(config, "Ctrl+Shift+0", "zoom_reset");
+	gst_config_add_keybind(config, "Ctrl+Shift+y", "copy-command-output");
+	gst_config_add_keybind(config, "Ctrl+Shift+o", "export-command-output");
+}
+
+/**
+ * gst_config_init:
+ *
+ * Called once at start with the YAML already applied.
+ *
+ * Returns: %TRUE to keep the configuration
+ */
+G_MODULE_EXPORT gboolean
+gst_config_init(void)
+{
+	GstConfig *config;
+
+	config = gst_config_get_default();
+
+	/* Terminal and window */
+	gst_config_set_shell(config, "/bin/bash");
+	gst_config_set_cols(config, 100);
+	gst_config_set_rows(config, 30);
+	gst_config_set_border_px(config, 2);
+
+	/* Font and colours */
+	gst_config_set_font_primary(config, "JetBrains Mono:pixelsize=14");
+	gst_config_set_fg_hex(config, "#cdd6f4");
+	gst_config_set_bg_hex(config, "#1e1e2e");
+	gst_config_set_cursor_shape(config, GST_CURSOR_SHAPE_BAR);
+	gst_config_set_cursor_blink(config, TRUE);
+
+	/* The control socket: gstctl -i main */
+	gst_config_set_control_enabled(config, TRUE);
+	gst_config_set_control_name(config, "main");
+
+	/* Modules: struct fields (src/config/gst-module-configs.h) */
+	config->modules.scrollback.enabled = TRUE;
+	config->modules.scrollback.lines = 20000;
+	config->modules.shell_integration.enabled = TRUE;
+	config->modules.osc7.enabled = TRUE;
+	config->modules.progress.enabled = TRUE;
+	GST_CONFIG_SET_STRING(config->modules.urlclick.opener, "xdg-open");
+
+	setup_keybinds(config);
+	return TRUE;
+}

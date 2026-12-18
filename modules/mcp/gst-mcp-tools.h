@@ -17,6 +17,41 @@
 G_BEGIN_DECLS
 
 /*
+ * gst_mcp_tool_result_from_json:
+ * @node: (transfer full) (nullable): the answer, or %NULL on failure
+ * @error: (transfer full) (nullable): why @node is %NULL
+ *
+ * Wraps an answer of the shared introspection helpers (src/util/
+ * gst-introspect.h, also behind the control socket) as tool text, or
+ * @error as an error result. Inline so a tool file compiles on its own
+ * (tests include them one by one).
+ *
+ * Returns: (transfer full): the tool result
+ */
+static inline McpToolResult *
+gst_mcp_tool_result_from_json(
+	JsonNode *node,
+	GError   *error
+){
+	McpToolResult *result;
+	gchar *text;
+
+	if (node == NULL) {
+		result = mcp_tool_result_new(TRUE);
+		mcp_tool_result_add_text(result, error != NULL ? error->message : "failed");
+		if (error != NULL)
+			g_error_free(error);
+		return result;
+	}
+	text = json_to_string(node, FALSE);
+	json_node_unref(node);
+	result = mcp_tool_result_new(FALSE);
+	mcp_tool_result_add_text(result, text);
+	g_free(text);
+	return result;
+}
+
+/*
  * gst_mcp_tools_screen_register:
  * @server: The MCP server instance
  * @self: The MCP module (checked for per-tool enable flags)
