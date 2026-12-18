@@ -61,11 +61,9 @@ Before tagging, all of these pass with zero warnings:
 
 ```bash
 make clean all && make test && make BUILD_GIR=1 gir
-make clean && make LRG_BACKEND=1
+make clean && make LRG_BACKEND=1 && make LRG_BACKEND=1 BUILD_GIR=1 gir
 make clean && make MCP=1 WEBVIEW=1 && make MCP=1 WEBVIEW=1 test
 ```
-
-Known gap (since 0.4.12): `make BUILD_GIR=1 gir` builds again from 0.5.0, but the scan has no `--identifier-prefix`, so it expects `GstTerm*` names, skips nearly every symbol and prints hundreds of warnings from the older headers (fixing the prefix surfaces ~240 annotation problems). Until that cleanup lands, the GIR part of the gate is "it builds and no changed file adds a warning"; the control headers stay out of the scan (`GIR_SCAN_FILES` in `rules.mk`).
 
 The long opt-in run, `make ASAN=1 DEBUG=1 test`, happens after the tag is pushed; every fix it needs lands as its own micro (`v0.5.1`, `v0.5.2`, ...), each tagged and pushed.
 
@@ -95,6 +93,7 @@ A bump edits, in the same commit: `config.mk` (`VERSION_MAJOR`/`MINOR`/`MICRO`) 
 - **C Standard**: gnu89 (gcc -std=gnu89)
 - **Indentation**: 4-space-width TAB characters (not spaces)
 - **Comments**: `/* */` only, never `//`
+- **GIR docs live in the headers**: one `/** ... */` block per public symbol, in its `.h`; the `.c` keeps a plain `/* */` comment (two blocks for one symbol is a scanner warning). The scan uses `--identifier-prefix=Gst --symbol-prefix=gst` under the `GstTerm` namespace; `make BUILD_GIR=1 gir` must print nothing
 - **Naming**:
   - Types: `GstPascalCase`
   - Functions: `gst_snake_case`

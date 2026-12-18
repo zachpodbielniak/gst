@@ -11,7 +11,7 @@
 
 G_DEFINE_INTERFACE(GstInputHandler, gst_input_handler, G_TYPE_OBJECT)
 
-/**
+/*
  * gst_input_handler_handle_key_event_full:
  * @self: an input handler
  * @keyval: translated keysym
@@ -48,7 +48,7 @@ gst_input_handler_default_init(GstInputHandlerInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_input_handler_handle_key_event:
  * @self: A #GstInputHandler instance.
  * @keyval: The key value.
@@ -76,7 +76,7 @@ gst_input_handler_handle_key_event(GstInputHandler *self,
 	return iface->handle_key_event(self, keyval, keycode, state);
 }
 
-/**
+/*
  * gst_input_handler_handle_mouse_event:
  * @self: A #GstInputHandler instance.
  * @button: The mouse button number (1-9, 4/5 for scroll).

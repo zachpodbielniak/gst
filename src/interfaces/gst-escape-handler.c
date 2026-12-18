@@ -17,7 +17,7 @@ gst_escape_handler_default_init(GstEscapeHandlerInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_escape_handler_handle_escape_string:
  * @self: A #GstEscapeHandler instance.
  * @str_type: The escape string type character ('_' for APC, 'P' for DCS).

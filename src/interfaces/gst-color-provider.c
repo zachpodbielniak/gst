@@ -18,7 +18,7 @@ gst_color_provider_default_init(GstColorProviderInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_color_provider_get_color:
  * @self: A #GstColorProvider instance.
  * @index: The color index (0-255 for standard terminal colors).

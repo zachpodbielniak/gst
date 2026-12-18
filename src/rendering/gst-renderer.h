@@ -67,9 +67,6 @@ struct _GstRendererClass
 	gpointer padding[3];
 };
 
-GType
-gst_renderer_get_type(void) G_GNUC_CONST;
-
 void
 gst_renderer_render(GstRenderer *self);
 

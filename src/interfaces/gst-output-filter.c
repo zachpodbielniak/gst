@@ -18,7 +18,7 @@ gst_output_filter_default_init(GstOutputFilterInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_output_filter_filter_output:
  * @self: A #GstOutputFilter instance.
  * @input: The input data to filter.

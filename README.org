@@ -53,7 +53,7 @@ Wayland adds =wayland-devel libxkbcommon-devel cairo-devel libdecor-devel=; prot
 make              # Build all (lib, gst, modules)
 make lib          # Build static and shared libraries
 make gst          # Build the gst executable
-make gir          # Generate GIR/typelib
+make BUILD_GIR=1 gir # Generate GstTerm-MAJOR.MINOR.gir/.typelib
 make modules      # Build all modules
 make test         # Run the test suite
 make install      # Install to PREFIX
@@ -63,6 +63,14 @@ make LRG_BACKEND=1 # Build with the libregnum (LRG) 2D backend (--lrg)
 
 Optional build flags: =BUILD_WAYLAND=0= (X11-only), =LRG_BACKEND=1=
 ([[file:docs/lrg-backend.org][libregnum backend]]), =MCP=1=, =WEBVIEW=1=.
+
+The GObject Introspection data (namespace =GstTerm=, C names =Gst*= / =gst_*=) exposes the library, the control server and client included, to any GI language:
+
+#+begin_src sh
+GI_TYPELIB_PATH=build/release LD_LIBRARY_PATH=build/release python3 -c '
+import gi; gi.require_version("GstTerm", "0.5"); from gi.repository import GstTerm
+print(GstTerm.Config.new().get_shell())'
+#+end_src
 
 ** Usage
 :PROPERTIES:

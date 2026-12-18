@@ -65,7 +65,7 @@ gst_clipboard_init(GstClipboard *self)
 	/* TODO: Initialize X11/Wayland clipboard connection */
 }
 
-/**
+/*
  * gst_clipboard_new:
  *
  * Creates a new clipboard handler.
@@ -78,7 +78,7 @@ gst_clipboard_new(void)
 	return (GstClipboard *)g_object_new(GST_TYPE_CLIPBOARD, NULL);
 }
 
-/**
+/*
  * gst_clipboard_get_default:
  *
  * Gets the default shared clipboard instance.
@@ -96,7 +96,7 @@ gst_clipboard_get_default(void)
 	return default_clipboard;
 }
 
-/**
+/*
  * gst_clipboard_copy:
  * @self: A #GstClipboard
  * @text: The text to copy
@@ -125,7 +125,7 @@ gst_clipboard_copy(
 	return TRUE;
 }
 
-/**
+/*
  * gst_clipboard_paste:
  * @self: A #GstClipboard
  *
@@ -148,7 +148,7 @@ gst_clipboard_paste(GstClipboard *self)
 	return NULL;
 }
 
-/**
+/*
  * gst_clipboard_clear:
  * @self: A #GstClipboard
  *

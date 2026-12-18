@@ -18,7 +18,7 @@ gst_bell_handler_default_init(GstBellHandlerInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_bell_handler_handle_bell:
  * @self: A #GstBellHandler instance.
  *

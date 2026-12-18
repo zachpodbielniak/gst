@@ -25,9 +25,6 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE(GstFontCache, gst_font_cache, GST, FONT_CACHE, GObject)
 
-GType
-gst_font_cache_get_type(void) G_GNUC_CONST;
-
 /**
  * GstFontVariant:
  * @height: total font height (ascent + descent)
@@ -150,7 +147,7 @@ gint
 gst_font_cache_get_char_height(GstFontCache *self);
 
 /**
- * gst_font_cache_lookup_glyph:
+ * gst_font_cache_lookup_glyph: (skip)
  * @self: A #GstFontCache
  * @rune: Unicode code point to look up
  * @style: desired font style

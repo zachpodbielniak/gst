@@ -24,9 +24,6 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE(GstX11Window, gst_x11_window, GST, X11_WINDOW, GstWindow)
 
-GType
-gst_x11_window_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_x11_window_new:
  * @cols: initial terminal columns

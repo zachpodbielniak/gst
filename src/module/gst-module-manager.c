@@ -353,7 +353,7 @@ gst_module_manager_init(GstModuleManager *self)
 
 /* ===== Public API: construction ===== */
 
-/**
+/*
  * gst_module_manager_new:
  *
  * Creates a new module manager instance.
@@ -366,7 +366,7 @@ gst_module_manager_new(void)
 	return (GstModuleManager *)g_object_new(GST_TYPE_MODULE_MANAGER, NULL);
 }
 
-/**
+/*
  * gst_module_manager_get_default:
  *
  * Gets the default shared module manager instance.
@@ -396,7 +396,7 @@ on_local_input_notify(GObject *module, GParamSpec *pspec, gpointer data)
 	g_signal_emit_by_name(data, "local-input-changed");
 }
 
-/**
+/*
  * gst_module_manager_register:
  * @self: A #GstModuleManager
  * @module: The module to register
@@ -447,7 +447,7 @@ gst_module_manager_register(
 	return TRUE;
 }
 
-/**
+/*
  * gst_module_manager_unregister:
  * @self: A #GstModuleManager
  * @name: The module name to unregister
@@ -482,7 +482,7 @@ gst_module_manager_unregister(
 	return g_hash_table_remove(self->modules, name);
 }
 
-/**
+/*
  * gst_module_manager_get_module:
  * @self: A #GstModuleManager
  * @name: The module name
@@ -502,7 +502,7 @@ gst_module_manager_get_module(
 	return (GstModule *)g_hash_table_lookup(self->modules, name);
 }
 
-/**
+/*
  * gst_module_manager_list_modules:
  * @self: A #GstModuleManager
  *
@@ -542,7 +542,7 @@ gst_module_manager_list_modules(GstModuleManager *self)
 
 /* ===== Public API: hook registration ===== */
 
-/**
+/*
  * gst_module_manager_register_hook:
  * @self: A #GstModuleManager
  * @module: The module registering the hook
@@ -573,7 +573,7 @@ gst_module_manager_register_hook(
 	);
 }
 
-/**
+/*
  * gst_module_manager_unregister_hooks:
  * @self: A #GstModuleManager
  * @module: The module whose hooks to remove
@@ -615,7 +615,7 @@ gst_module_manager_unregister_hooks(
 
 /* ===== Public API: hook dispatch ===== */
 
-/**
+/*
  * gst_module_manager_dispatch_hook:
  * @self: A #GstModuleManager
  * @hook_point: The hook point to dispatch
@@ -676,7 +676,7 @@ gst_module_manager_dispatch_hook(
 	return FALSE;
 }
 
-/**
+/*
  * gst_module_manager_has_local_input:
  * @self: A #GstModuleManager
  *
@@ -701,7 +701,7 @@ gst_module_manager_has_local_input(GstModuleManager *self)
 	return active;
 }
 
-/**
+/*
  * gst_module_manager_dispatch_key_event:
  * @self: a module manager
  * @keyval: X11 keysym
@@ -721,7 +721,7 @@ gst_module_manager_dispatch_key_event(
 	return gst_module_manager_dispatch_key_event_full(self, keyval, keyval, keycode, state);
 }
 
-/**
+/*
  * gst_module_manager_dispatch_key_event_full:
  * @self: a module manager
  * @keyval: translated keysym
@@ -778,7 +778,7 @@ gst_module_manager_dispatch_key_event_full(
 	return FALSE;
 }
 
-/**
+/*
  * gst_module_manager_dispatch_mouse_event:
  * @self: A #GstModuleManager
  * @button: The mouse button number (1-9, 4/5 for scroll)
@@ -829,7 +829,7 @@ gst_module_manager_dispatch_mouse_event(
 	return FALSE;
 }
 
-/**
+/*
  * gst_module_manager_dispatch_bell:
  * @self: A #GstModuleManager
  *
@@ -862,7 +862,7 @@ gst_module_manager_dispatch_bell(GstModuleManager *self)
 	}
 }
 
-/**
+/*
  * gst_module_manager_dispatch_render_overlay:
  * @self: A #GstModuleManager
  * @render_context: (type gpointer): Opaque rendering context
@@ -903,7 +903,7 @@ gst_module_manager_dispatch_render_overlay(
 	}
 }
 
-/**
+/*
  * gst_module_manager_dispatch_render_background:
  * @self: A #GstModuleManager
  * @render_context: (type gpointer): Opaque rendering context
@@ -947,7 +947,7 @@ gst_module_manager_dispatch_render_background(
 
 /* ===== Public API: module loading ===== */
 
-/**
+/*
  * gst_module_manager_load_module:
  * @self: A #GstModuleManager
  * @path: Path to the .so module file
@@ -1046,7 +1046,7 @@ gst_module_manager_load_module(
 	return module;
 }
 
-/**
+/*
  * gst_module_manager_load_from_directory:
  * @self: A #GstModuleManager
  * @dir_path: Path to a directory containing .so module files
@@ -1110,7 +1110,7 @@ gst_module_manager_load_from_directory(
 
 /* ===== Public API: object accessors ===== */
 
-/**
+/*
  * gst_module_manager_set_terminal:
  * @self: A #GstModuleManager
  * @terminal: (type gpointer): The terminal instance (weak ref)
@@ -1127,7 +1127,7 @@ gst_module_manager_set_terminal(
 	self->terminal = terminal;
 }
 
-/**
+/*
  * gst_module_manager_get_terminal:
  * @self: A #GstModuleManager
  *
@@ -1143,7 +1143,7 @@ gst_module_manager_get_terminal(GstModuleManager *self)
 	return self->terminal;
 }
 
-/**
+/*
  * gst_module_manager_set_window:
  * @self: A #GstModuleManager
  * @window: (type gpointer): The window instance (weak ref)
@@ -1160,7 +1160,7 @@ gst_module_manager_set_window(
 	self->window = window;
 }
 
-/**
+/*
  * gst_module_manager_get_window:
  * @self: A #GstModuleManager
  *
@@ -1178,7 +1178,7 @@ gst_module_manager_get_window(GstModuleManager *self)
 
 /* ===== Public API: PTY accessor ===== */
 
-/**
+/*
  * gst_module_manager_set_pty:
  * @self: A #GstModuleManager
  * @pty: (type gpointer): The PTY instance (weak ref)
@@ -1195,7 +1195,7 @@ gst_module_manager_set_pty(
 	self->pty = pty;
 }
 
-/**
+/*
  * gst_module_manager_get_pty:
  * @self: A #GstModuleManager
  *
@@ -1211,7 +1211,7 @@ gst_module_manager_get_pty(GstModuleManager *self)
 	return self->pty;
 }
 
-/**
+/*
  * gst_module_manager_set_renderer:
  * @self: A #GstModuleManager
  * @renderer: (type gpointer): The renderer instance (weak ref)
@@ -1228,7 +1228,7 @@ gst_module_manager_set_renderer(
 	self->renderer = renderer;
 }
 
-/**
+/*
  * gst_module_manager_get_renderer:
  * @self: A #GstModuleManager
  *
@@ -1246,7 +1246,7 @@ gst_module_manager_get_renderer(GstModuleManager *self)
 
 /* ===== Public API: color scheme accessor ===== */
 
-/**
+/*
  * gst_module_manager_set_color_scheme:
  * @self: A #GstModuleManager
  * @color_scheme: (type gpointer): The color scheme instance (weak ref)
@@ -1265,7 +1265,7 @@ gst_module_manager_set_color_scheme(
 	self->color_scheme = color_scheme;
 }
 
-/**
+/*
  * gst_module_manager_get_color_scheme:
  * @self: A #GstModuleManager
  *
@@ -1283,7 +1283,7 @@ gst_module_manager_get_color_scheme(GstModuleManager *self)
 
 /* ===== Public API: font cache and backend type accessors ===== */
 
-/**
+/*
  * gst_module_manager_set_font_cache:
  * @self: A #GstModuleManager
  * @font_cache: (type gpointer): The font cache instance (weak ref)
@@ -1300,7 +1300,7 @@ gst_module_manager_set_font_cache(
 	self->font_cache = font_cache;
 }
 
-/**
+/*
  * gst_module_manager_get_font_cache:
  * @self: A #GstModuleManager
  *
@@ -1316,7 +1316,7 @@ gst_module_manager_get_font_cache(GstModuleManager *self)
 	return self->font_cache;
 }
 
-/**
+/*
  * gst_module_manager_set_backend_type:
  * @self: A #GstModuleManager
  * @backend_type: The active rendering backend type
@@ -1333,7 +1333,7 @@ gst_module_manager_set_backend_type(
 	self->backend_type = backend_type;
 }
 
-/**
+/*
  * gst_module_manager_get_backend_type:
  * @self: A #GstModuleManager
  *
@@ -1351,7 +1351,7 @@ gst_module_manager_get_backend_type(GstModuleManager *self)
 
 /* ===== Public API: glyph transform dispatch ===== */
 
-/**
+/*
  * gst_module_manager_dispatch_glyph_transform:
  * @self: A #GstModuleManager
  * @codepoint: Unicode codepoint of the glyph
@@ -1409,7 +1409,7 @@ gst_module_manager_dispatch_glyph_transform(
 
 /* ===== Public API: escape handler dispatch ===== */
 
-/**
+/*
  * gst_module_manager_dispatch_escape_string:
  * @self: A #GstModuleManager
  * @str_type: The escape string type character ('_' for APC, ']' for OSC, 'P' for DCS)
@@ -1493,7 +1493,7 @@ gst_module_manager_dispatch_escape_string(
 
 /* ===== Public API: selection handler dispatch ===== */
 
-/**
+/*
  * gst_module_manager_dispatch_selection_done:
  * @self: A #GstModuleManager
  * @text: The selected text as a UTF-8 string
@@ -1535,7 +1535,7 @@ gst_module_manager_dispatch_selection_done(
 
 /* ===== Public API: config integration ===== */
 
-/**
+/*
  * gst_module_manager_set_config:
  * @self: A #GstModuleManager
  * @config: (type gpointer): The #GstConfig to pass to modules
@@ -1554,7 +1554,7 @@ gst_module_manager_set_config(
 	self->config = config;
 }
 
-/**
+/*
  * gst_module_manager_activate_all:
  * @self: A #GstModuleManager
  *
@@ -1666,7 +1666,7 @@ gst_module_manager_activate_all(GstModuleManager *self)
 	}
 }
 
-/**
+/*
  * gst_module_manager_deactivate_all:
  * @self: A #GstModuleManager
  *
@@ -1687,7 +1687,7 @@ gst_module_manager_deactivate_all(GstModuleManager *self)
 	}
 }
 
-/**
+/*
  * gst_module_manager_set_action_executor:
  * @self: a module manager
  * @executor: (scope notified) (nullable): the host's executor
@@ -1713,7 +1713,7 @@ gst_module_manager_set_action_executor(
 	self->action_executor_destroy = destroy;
 }
 
-/**
+/*
  * gst_module_manager_execute_action:
  * @self: a module manager
  * @action: the action

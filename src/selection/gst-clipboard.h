@@ -16,9 +16,6 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE(GstClipboard, gst_clipboard, GST, CLIPBOARD, GObject)
 
-GType
-gst_clipboard_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_clipboard_new:
  *

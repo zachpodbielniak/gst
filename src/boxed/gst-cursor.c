@@ -12,7 +12,7 @@
 
 G_DEFINE_BOXED_TYPE(GstCursor, gst_cursor, gst_cursor_copy, gst_cursor_free)
 
-/**
+/*
  * gst_cursor_new:
  *
  * Creates a new cursor at position (0, 0) with default attributes.
@@ -41,7 +41,7 @@ gst_cursor_new(void)
     return cursor;
 }
 
-/**
+/*
  * gst_cursor_new_at:
  * @x: column position
  * @y: row position
@@ -64,7 +64,7 @@ gst_cursor_new_at(
     return cursor;
 }
 
-/**
+/*
  * gst_cursor_copy:
  * @cursor: a GstCursor to copy
  *
@@ -92,7 +92,7 @@ gst_cursor_copy(const GstCursor *cursor)
     return copy;
 }
 
-/**
+/*
  * gst_cursor_free:
  * @cursor: a GstCursor to free
  *
@@ -107,7 +107,7 @@ gst_cursor_free(GstCursor *cursor)
     }
 }
 
-/**
+/*
  * gst_cursor_move_to:
  * @cursor: a GstCursor
  * @x: new column position
@@ -129,7 +129,7 @@ gst_cursor_move_to(
     cursor->state &= ~GST_CURSOR_STATE_WRAPNEXT;
 }
 
-/**
+/*
  * gst_cursor_move_rel:
  * @cursor: a GstCursor
  * @dx: column offset (can be negative)
@@ -151,7 +151,7 @@ gst_cursor_move_rel(
     cursor->state &= ~GST_CURSOR_STATE_WRAPNEXT;
 }
 
-/**
+/*
  * gst_cursor_save:
  * @cursor: a GstCursor
  *
@@ -168,7 +168,7 @@ gst_cursor_save(const GstCursor *cursor)
     return gst_cursor_copy(cursor);
 }
 
-/**
+/*
  * gst_cursor_restore:
  * @cursor: a GstCursor to restore into
  * @saved: the saved cursor state
@@ -191,7 +191,7 @@ gst_cursor_restore(
     cursor->shape = saved->shape;
 }
 
-/**
+/*
  * gst_cursor_is_visible:
  * @cursor: a GstCursor
  *
@@ -207,7 +207,7 @@ gst_cursor_is_visible(const GstCursor *cursor)
     return (cursor->state & GST_CURSOR_STATE_VISIBLE) != 0;
 }
 
-/**
+/*
  * gst_cursor_set_visible:
  * @cursor: a GstCursor
  * @visible: whether the cursor should be visible
@@ -228,7 +228,7 @@ gst_cursor_set_visible(
     }
 }
 
-/**
+/*
  * gst_cursor_is_blinking:
  * @cursor: a GstCursor
  *
@@ -244,7 +244,7 @@ gst_cursor_is_blinking(const GstCursor *cursor)
     return (cursor->state & GST_CURSOR_STATE_BLINK) != 0;
 }
 
-/**
+/*
  * gst_cursor_set_blinking:
  * @cursor: a GstCursor
  * @blinking: whether the cursor should blink
@@ -265,7 +265,7 @@ gst_cursor_set_blinking(
     }
 }
 
-/**
+/*
  * gst_cursor_is_wrap_pending:
  * @cursor: a GstCursor
  *
@@ -283,7 +283,7 @@ gst_cursor_is_wrap_pending(const GstCursor *cursor)
     return (cursor->state & GST_CURSOR_STATE_WRAPNEXT) != 0;
 }
 
-/**
+/*
  * gst_cursor_set_wrap_pending:
  * @cursor: a GstCursor
  * @pending: whether a wrap is pending
@@ -304,7 +304,7 @@ gst_cursor_set_wrap_pending(
     }
 }
 
-/**
+/*
  * gst_cursor_reset:
  * @cursor: a GstCursor
  *
@@ -327,7 +327,7 @@ gst_cursor_reset(GstCursor *cursor)
     cursor->shape = GST_CURSOR_SHAPE_BLOCK;
 }
 
-/**
+/*
  * gst_cursor_reset_attrs:
  * @cursor: a GstCursor
  *

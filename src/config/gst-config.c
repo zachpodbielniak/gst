@@ -1977,7 +1977,7 @@ build_selection_section(
 
 /* ===== Public API ===== */
 
-/**
+/*
  * gst_config_new:
  *
  * Creates a new configuration instance with default values.
@@ -1990,7 +1990,7 @@ gst_config_new(void)
 	return (GstConfig *)g_object_new(GST_TYPE_CONFIG, NULL);
 }
 
-/**
+/*
  * gst_config_load_from_file:
  * @self: A #GstConfig
  * @file: The configuration file to load
@@ -2095,7 +2095,7 @@ gst_config_load_from_file(
 	return TRUE;
 }
 
-/**
+/*
  * gst_config_load_from_path:
  * @self: A #GstConfig
  * @path: Filesystem path to the YAML configuration file
@@ -2121,7 +2121,7 @@ gst_config_load_from_path(
 	return gst_config_load_from_file(self, file, error);
 }
 
-/**
+/*
  * gst_config_save_to_file:
  * @self: A #GstConfig
  * @file: The file to save to
@@ -2218,7 +2218,7 @@ gst_config_to_yaml_node(GstConfig *self)
 	return (root != NULL) ? (gpointer)yaml_node_ref(root) : NULL;
 }
 
-/**
+/*
  * gst_config_get_default:
  *
  * Gets the default shared configuration instance.
@@ -2238,7 +2238,7 @@ gst_config_get_default(void)
 
 /* ===== Getters ===== */
 
-/**
+/*
  * gst_config_get_shell:
  * @self: A #GstConfig
  *
@@ -2275,7 +2275,7 @@ gst_config_set_editor(GstConfig *self, const gchar *editor)
 	self->editor = copy;
 }
 
-/**
+/*
  * gst_config_get_term_name:
  * @self: A #GstConfig
  *
@@ -2291,7 +2291,7 @@ gst_config_get_term_name(GstConfig *self)
 	return self->term_name;
 }
 
-/**
+/*
  * gst_config_get_tabspaces:
  * @self: A #GstConfig
  *
@@ -2307,7 +2307,7 @@ gst_config_get_tabspaces(GstConfig *self)
 	return self->tabspaces;
 }
 
-/**
+/*
  * gst_config_get_title:
  * @self: A #GstConfig
  *
@@ -2323,7 +2323,7 @@ gst_config_get_title(GstConfig *self)
 	return self->title;
 }
 
-/**
+/*
  * gst_config_get_cols:
  * @self: A #GstConfig
  *
@@ -2339,7 +2339,7 @@ gst_config_get_cols(GstConfig *self)
 	return self->default_cols;
 }
 
-/**
+/*
  * gst_config_get_rows:
  * @self: A #GstConfig
  *
@@ -2355,7 +2355,7 @@ gst_config_get_rows(GstConfig *self)
 	return self->default_rows;
 }
 
-/**
+/*
  * gst_config_get_border_px:
  * @self: A #GstConfig
  *
@@ -2371,7 +2371,7 @@ gst_config_get_border_px(GstConfig *self)
 	return self->border_px;
 }
 
-/**
+/*
  * gst_config_get_font_primary:
  * @self: A #GstConfig
  *
@@ -2387,7 +2387,7 @@ gst_config_get_font_primary(GstConfig *self)
 	return self->font_primary;
 }
 
-/**
+/*
  * gst_config_get_font_fallbacks:
  * @self: A #GstConfig
  *
@@ -2404,7 +2404,7 @@ gst_config_get_font_fallbacks(GstConfig *self)
 	return (const gchar *const *)self->font_fallbacks;
 }
 
-/**
+/*
  * gst_config_get_fg_index:
  * @self: A #GstConfig
  *
@@ -2420,7 +2420,7 @@ gst_config_get_fg_index(GstConfig *self)
 	return self->fg_index;
 }
 
-/**
+/*
  * gst_config_get_bg_index:
  * @self: A #GstConfig
  *
@@ -2436,7 +2436,7 @@ gst_config_get_bg_index(GstConfig *self)
 	return self->bg_index;
 }
 
-/**
+/*
  * gst_config_get_cursor_fg_index:
  * @self: A #GstConfig
  *
@@ -2452,7 +2452,7 @@ gst_config_get_cursor_fg_index(GstConfig *self)
 	return self->cursor_fg_index;
 }
 
-/**
+/*
  * gst_config_get_cursor_bg_index:
  * @self: A #GstConfig
  *
@@ -2468,7 +2468,7 @@ gst_config_get_cursor_bg_index(GstConfig *self)
 	return self->cursor_bg_index;
 }
 
-/**
+/*
  * gst_config_get_fg_hex:
  * @self: A #GstConfig
  *
@@ -2485,7 +2485,7 @@ gst_config_get_fg_hex(GstConfig *self)
 	return self->fg_hex;
 }
 
-/**
+/*
  * gst_config_get_bg_hex:
  * @self: A #GstConfig
  *
@@ -2502,7 +2502,7 @@ gst_config_get_bg_hex(GstConfig *self)
 	return self->bg_hex;
 }
 
-/**
+/*
  * gst_config_get_cursor_fg_hex:
  * @self: A #GstConfig
  *
@@ -2519,7 +2519,7 @@ gst_config_get_cursor_fg_hex(GstConfig *self)
 	return self->cursor_fg_hex;
 }
 
-/**
+/*
  * gst_config_get_cursor_bg_hex:
  * @self: A #GstConfig
  *
@@ -2536,7 +2536,7 @@ gst_config_get_cursor_bg_hex(GstConfig *self)
 	return self->cursor_bg_hex;
 }
 
-/**
+/*
  * gst_config_get_palette_hex:
  * @self: A #GstConfig
  *
@@ -2553,7 +2553,7 @@ gst_config_get_palette_hex(GstConfig *self)
 	return (const gchar *const *)self->palette_hex;
 }
 
-/**
+/*
  * gst_config_get_n_palette:
  * @self: A #GstConfig
  *
@@ -2569,7 +2569,7 @@ gst_config_get_n_palette(GstConfig *self)
 	return self->n_palette;
 }
 
-/**
+/*
  * gst_config_get_cursor_shape:
  * @self: A #GstConfig
  *
@@ -2585,7 +2585,7 @@ gst_config_get_cursor_shape(GstConfig *self)
 	return self->cursor_shape;
 }
 
-/**
+/*
  * gst_config_get_cursor_blink:
  * @self: A #GstConfig
  *
@@ -2601,7 +2601,7 @@ gst_config_get_cursor_blink(GstConfig *self)
 	return self->cursor_blink;
 }
 
-/**
+/*
  * gst_config_get_blink_rate:
  * @self: A #GstConfig
  *
@@ -2617,7 +2617,7 @@ gst_config_get_blink_rate(GstConfig *self)
 	return self->blink_rate;
 }
 
-/**
+/*
  * gst_config_get_word_delimiters:
  * @self: A #GstConfig
  *
@@ -2633,7 +2633,7 @@ gst_config_get_word_delimiters(GstConfig *self)
 	return self->word_delimiters;
 }
 
-/**
+/*
  * gst_config_get_min_latency:
  * @self: A #GstConfig
  *
@@ -2649,7 +2649,7 @@ gst_config_get_min_latency(GstConfig *self)
 	return self->min_latency;
 }
 
-/**
+/*
  * gst_config_get_max_latency:
  * @self: A #GstConfig
  *
@@ -2667,7 +2667,7 @@ gst_config_get_max_latency(GstConfig *self)
 
 /* ===== Key binding getters ===== */
 
-/**
+/*
  * gst_config_get_keybinds:
  * @self: A #GstConfig
  *
@@ -2683,7 +2683,7 @@ gst_config_get_keybinds(GstConfig *self)
 	return self->keybinds;
 }
 
-/**
+/*
  * gst_config_get_mousebinds:
  * @self: A #GstConfig
  *
@@ -2699,7 +2699,7 @@ gst_config_get_mousebinds(GstConfig *self)
 	return self->mousebinds;
 }
 
-/**
+/*
  * gst_config_lookup_key_action:
  * @self: A #GstConfig
  * @keyval: X11 keysym
@@ -2720,7 +2720,7 @@ gst_config_lookup_key_action(
 	return gst_keybind_lookup(self->keybinds, keyval, state);
 }
 
-/**
+/*
  * gst_config_lookup_mouse_action:
  * @self: A #GstConfig
  * @button: Mouse button number

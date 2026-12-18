@@ -59,4 +59,4 @@ Name methods `<module>.<verb>`; link `json-glib-1.0`; errors with `gst_control_i
 
 ## Style
 
-gnu89, tabs (4 wide), `/* */` only, return type on its own line, `snake_case` locals, `GstPascalCase` types, GIR doc comments on public symbols, zero warnings.
+gnu89, tabs (4 wide), `/* */` only, return type on its own line, `snake_case` locals, `GstPascalCase` types, zero warnings. Public symbols get one GIR doc block, in the header (the `.c` keeps a plain `/* */` comment); `make BUILD_GIR=1 gir` must stay silent.

@@ -17,7 +17,7 @@ gst_selection_handler_default_init(GstSelectionHandlerInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_selection_handler_handle_selection_done:
  * @self: A #GstSelectionHandler instance.
  * @text: The selected text as a UTF-8 string.

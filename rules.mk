@@ -104,26 +104,31 @@ $(OBJDIR)/tools/gstctl/gstctl.o: tools/gstctl/gstctl.c src/gst-version.h | $(OBJ
 $(OUTDIR)/gstctl: $(OBJDIR)/tools/gstctl/gstctl.o $(OUTDIR)/$(LIB_SHARED_FULL)
 	$(CC) -o $@ $(OBJDIR)/tools/gstctl/gstctl.o -L$(OUTDIR) -lgst $(LDFLAGS) -Wl,-rpath,'$$ORIGIN'
 
-# GIR generation. The control-socket headers use json-glib types and stay
-# out of the scan until the namespace's identifier prefix is fixed (the
-# scanner expects GstTerm* names today); see AGENTS.md.
-GIR_SCAN_FILES := $(filter-out src/control/% src/util/gst-introspect.%,$(LIB_HDRS) $(LIB_SRCS))
+# GIR generation: namespace GstTerm, C names Gst* / gst_*. Docs live in
+# the headers (a .c keeps plain comments), so each symbol has one block.
 $(OUTDIR)/$(GIR_FILE): $(LIB_SRCS) $(LIB_HDRS) | $(OUTDIR)/$(LIB_SHARED_FULL)
 	$(GIR_SCANNER) \
 		--namespace=$(GIR_NAMESPACE) \
+		--identifier-prefix=Gst \
+		--symbol-prefix=gst \
 		--nsversion=$(GIR_VERSION) \
 		--library=gst \
 		--library-path=$(OUTDIR) \
 		--include=GLib-2.0 \
 		--include=GObject-2.0 \
 		--include=Gio-2.0 \
+		--include=Json-1.0 \
+		--include=xlib-2.0 \
+		--include=xft-2.0 \
+		--include=cairo-1.0 \
 		--pkg=glib-2.0 \
 		--pkg=gobject-2.0 \
 		--pkg=gio-2.0 \
+		--pkg=json-glib-1.0 \
 		--output=$@ \
 		--warn-all \
-		-Isrc -Ideps/yaml-glib/src -I$(OUTDIR) $(filter -I% -D%,$(CFLAGS_DEPS) $(CFLAGS_BASE)) \
-		$(GIR_SCAN_FILES)
+		-Isrc -Ideps/yaml-glib/src -I$(OUTDIR) $(filter -I% -D%,$(subst -isystem ,-I,$(CFLAGS_DEPS)) $(CFLAGS_BASE)) \
+		$(LIB_HDRS) $(LIB_SRCS)
 
 # Typelib compilation
 $(OUTDIR)/$(TYPELIB_FILE): $(OUTDIR)/$(GIR_FILE)

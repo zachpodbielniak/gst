@@ -22,7 +22,7 @@ GNU make with the three-file pattern (`config.mk`, `rules.mk`, `Makefile`) and g
 make                     # lib, gst, gstctl, modules (release: build/release/)
 make DEBUG=1             # build/debug/
 make test                # GTest suite, headless (includes test-control, test-gstctl)
-make BUILD_GIR=1 gir     # GstTerm-MAJOR.MINOR.gir/.typelib
+make BUILD_GIR=1 gir     # GstTerm-MAJOR.MINOR.gir/.typelib (Gst*/gst_* names; zero warnings)
 make MCP=1 WEBVIEW=1     # mcp module, gst-mcp relay, webview module
 make LRG_BACKEND=1       # the libregnum/raylib backend (--lrg)
 make ASAN=1 DEBUG=1 test # sanitizers
@@ -32,7 +32,7 @@ make appimage            # AppImage; `gst-*.AppImage ctl ...` runs gstctl
 make show-config         # resolved configuration
 ```
 
-Release gate (every flag combination, zero warnings): `make clean all && make test && make BUILD_GIR=1 gir`, `make clean && make LRG_BACKEND=1`, `make clean && make MCP=1 WEBVIEW=1 && make MCP=1 WEBVIEW=1 test`.
+Release gate (every flag combination, zero warnings): `make clean all && make test && make BUILD_GIR=1 gir`, `make clean && make LRG_BACKEND=1 && make LRG_BACKEND=1 BUILD_GIR=1 gir`, `make clean && make MCP=1 WEBVIEW=1 && make MCP=1 WEBVIEW=1 test`.
 
 ## Layout
 

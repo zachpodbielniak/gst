@@ -52,7 +52,7 @@ gst_module_init(GstModule *self)
 	priv->priority = GST_MODULE_PRIORITY_NORMAL;
 }
 
-/**
+/*
  * gst_module_activate:
  * @self: A #GstModule
  *
@@ -93,7 +93,7 @@ gst_module_activate(GstModule *self)
 	return TRUE;
 }
 
-/**
+/*
  * gst_module_deactivate:
  * @self: A #GstModule
  *
@@ -124,7 +124,7 @@ gst_module_deactivate(GstModule *self)
 	priv->active = FALSE;
 }
 
-/**
+/*
  * gst_module_get_name:
  * @self: A #GstModule
  *
@@ -149,7 +149,7 @@ gst_module_get_name(GstModule *self)
 	return "unknown";
 }
 
-/**
+/*
  * gst_module_get_description:
  * @self: A #GstModule
  *
@@ -174,7 +174,7 @@ gst_module_get_description(GstModule *self)
 	return "";
 }
 
-/**
+/*
  * gst_module_configure:
  * @self: A #GstModule
  * @config: (type gpointer): A configuration object to pass to the module
@@ -197,7 +197,7 @@ gst_module_configure(GstModule *self, gpointer config)
 	}
 }
 
-/**
+/*
  * gst_module_get_priority:
  * @self: A #GstModule
  *
@@ -218,7 +218,7 @@ gst_module_get_priority(GstModule *self)
 	return priv->priority;
 }
 
-/**
+/*
  * gst_module_set_priority:
  * @self: A #GstModule
  * @priority: The priority value (lower runs first)
@@ -237,7 +237,7 @@ gst_module_set_priority(GstModule *self, gint priority)
 	priv->priority = priority;
 }
 
-/**
+/*
  * gst_module_is_active:
  * @self: A #GstModule
  *

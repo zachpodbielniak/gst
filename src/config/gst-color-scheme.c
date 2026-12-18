@@ -140,7 +140,7 @@ gst_color_scheme_init(GstColorScheme *self)
 	gst_color_scheme_init_default_palette(self);
 }
 
-/**
+/*
  * gst_color_scheme_new:
  * @name: The name of the color scheme
  *
@@ -166,7 +166,7 @@ gst_color_scheme_new(const gchar *name)
 
 /* ===== Getters ===== */
 
-/**
+/*
  * gst_color_scheme_get_name:
  * @self: A #GstColorScheme
  *
@@ -182,7 +182,7 @@ gst_color_scheme_get_name(GstColorScheme *self)
 	return self->name;
 }
 
-/**
+/*
  * gst_color_scheme_get_foreground:
  * @self: A #GstColorScheme
  *
@@ -198,7 +198,7 @@ gst_color_scheme_get_foreground(GstColorScheme *self)
 	return self->foreground;
 }
 
-/**
+/*
  * gst_color_scheme_get_background:
  * @self: A #GstColorScheme
  *
@@ -214,7 +214,7 @@ gst_color_scheme_get_background(GstColorScheme *self)
 	return self->background;
 }
 
-/**
+/*
  * gst_color_scheme_get_cursor_color:
  * @self: A #GstColorScheme
  *
@@ -230,7 +230,7 @@ gst_color_scheme_get_cursor_color(GstColorScheme *self)
 	return self->cursor_color;
 }
 
-/**
+/*
  * gst_color_scheme_get_color:
  * @self: A #GstColorScheme
  * @index: The color index (0-255)
@@ -252,7 +252,7 @@ gst_color_scheme_get_color(
 
 /* ===== Setters ===== */
 
-/**
+/*
  * gst_color_scheme_set_foreground:
  * @self: A #GstColorScheme
  * @color: ARGB color value
@@ -269,7 +269,7 @@ gst_color_scheme_set_foreground(
 	self->foreground = color;
 }
 
-/**
+/*
  * gst_color_scheme_set_background:
  * @self: A #GstColorScheme
  * @color: ARGB color value
@@ -286,7 +286,7 @@ gst_color_scheme_set_background(
 	self->background = color;
 }
 
-/**
+/*
  * gst_color_scheme_set_cursor_color:
  * @self: A #GstColorScheme
  * @color: ARGB color value
@@ -303,7 +303,7 @@ gst_color_scheme_set_cursor_color(
 	self->cursor_color = color;
 }
 
-/**
+/*
  * gst_color_scheme_set_color:
  * @self: A #GstColorScheme
  * @index: The color index (0-255)
@@ -357,7 +357,7 @@ parse_hex_color(
 	return TRUE;
 }
 
-/**
+/*
  * gst_color_scheme_load_from_config:
  * @self: A #GstColorScheme
  * @config: A #GstConfig with palette data

@@ -18,7 +18,7 @@ gst_font_provider_default_init(GstFontProviderInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_font_provider_get_font_description:
  * @self: A #GstFontProvider instance.
  *

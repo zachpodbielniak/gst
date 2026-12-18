@@ -18,7 +18,7 @@ gst_render_overlay_default_init(GstRenderOverlayInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_render_overlay_render:
  * @self: A #GstRenderOverlay instance.
  * @render_context: Opaque rendering context.

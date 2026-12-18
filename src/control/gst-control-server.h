@@ -111,7 +111,7 @@ G_DECLARE_FINAL_TYPE(GstControlInvocation, gst_control_invocation, GST,
  * GstControlMethodFunc:
  * @server: the server
  * @invocation: the call; answer it exactly once, now or later
- * @user_data: the data given to gst_control_server_add_method()
+ * @user_data: (closure): the data given to gst_control_server_add_method()
  *
  * A method handler.
  */
@@ -249,9 +249,9 @@ gst_control_server_note_focus(GstControlServer *self);
  * @name: the method name, `<area>.<verb>`
  * @description: (nullable): one line for methods.list
  * @params_doc: (nullable): the parameters, as methods.list shows them
- * @handler: (scope notified): the handler
- * @user_data: (closure handler): data for @handler
- * @destroy: (destroy user_data) (nullable): frees @user_data
+ * @handler: (scope notified) (closure user_data) (destroy destroy): the handler
+ * @user_data: data for @handler
+ * @destroy: (nullable): frees @user_data
  *
  * Registers a method. Called from a provider's register_methods(), the
  * method belongs to that module and goes away on the next refresh.
@@ -359,8 +359,8 @@ gst_control_server_list_topics(void);
  * gst_control_server_dispatch:
  * @self: a #GstControlServer
  * @request: one request line (a call or a batch)
- * @callback: (scope async): called with the response line
- * @user_data: (closure callback): data for @callback
+ * @callback: (scope async) (closure user_data): called with the response line
+ * @user_data: data for @callback
  *
  * Runs @request in-process, without a socket. Events cannot be
  * subscribed this way.

@@ -436,7 +436,7 @@ gst_cairo_font_cache_init(GstCairoFontCache *self)
 	cairo_matrix_init_identity(&self->font_matrix);
 }
 
-/**
+/*
  * gst_cairo_font_cache_new:
  *
  * Creates a new Cairo font cache instance.
@@ -450,7 +450,7 @@ gst_cairo_font_cache_new(void)
 		GST_TYPE_CAIRO_FONT_CACHE, NULL);
 }
 
-/**
+/*
  * gst_cairo_font_cache_load_fonts:
  * @self: A #GstCairoFontCache
  * @fontstr: fontconfig font specification
@@ -620,7 +620,7 @@ gst_cairo_font_cache_load_fonts(
 	return TRUE;
 }
 
-/**
+/*
  * gst_cairo_font_cache_unload_fonts:
  * @self: A #GstCairoFontCache
  *
@@ -647,7 +647,7 @@ gst_cairo_font_cache_unload_fonts(GstCairoFontCache *self)
 	self->fonts_loaded = FALSE;
 }
 
-/**
+/*
  * gst_cairo_font_cache_clear:
  * @self: A #GstCairoFontCache
  *
@@ -671,7 +671,7 @@ gst_cairo_font_cache_clear(GstCairoFontCache *self)
 	self->frc_len = 0;
 }
 
-/**
+/*
  * gst_cairo_font_cache_get_char_width:
  * @self: A #GstCairoFontCache
  *
@@ -685,7 +685,7 @@ gst_cairo_font_cache_get_char_width(GstCairoFontCache *self)
 	return self->cw;
 }
 
-/**
+/*
  * gst_cairo_font_cache_get_char_height:
  * @self: A #GstCairoFontCache
  *
@@ -699,7 +699,7 @@ gst_cairo_font_cache_get_char_height(GstCairoFontCache *self)
 	return self->ch;
 }
 
-/**
+/*
  * gst_cairo_font_cache_get_ascent:
  * @self: A #GstCairoFontCache
  *
@@ -774,7 +774,7 @@ get_glyph_index(
 	return (gulong)idx;
 }
 
-/**
+/*
  * gst_cairo_font_cache_lookup_glyph:
  * @self: A #GstCairoFontCache
  * @rune: Unicode code point
@@ -910,7 +910,7 @@ gst_cairo_font_cache_lookup_glyph(
 	return (glyphidx != 0);
 }
 
-/**
+/*
  * gst_cairo_font_cache_get_used_font:
  * @self: A #GstCairoFontCache
  *
@@ -927,7 +927,7 @@ gst_cairo_font_cache_get_used_font(GstCairoFontCache *self)
 	return self->used_font;
 }
 
-/**
+/*
  * gst_cairo_font_cache_get_font_size:
  * @self: A #GstCairoFontCache
  *
@@ -941,7 +941,7 @@ gst_cairo_font_cache_get_font_size(GstCairoFontCache *self)
 	return self->used_fontsize;
 }
 
-/**
+/*
  * gst_cairo_font_cache_get_default_font_size:
  * @self: A #GstCairoFontCache
  *
@@ -955,7 +955,7 @@ gst_cairo_font_cache_get_default_font_size(GstCairoFontCache *self)
 	return self->default_fontsize;
 }
 
-/**
+/*
  * gst_cairo_font_cache_load_spare_fonts:
  * @self: A #GstCairoFontCache
  * @fonts: (array zero-terminated=1): NULL-terminated array of font spec strings

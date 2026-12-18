@@ -792,7 +792,7 @@ gst_x11_window_init(GstX11Window *self)
 
 /* ===== Public API ===== */
 
-/**
+/*
  * gst_x11_window_new:
  * @cols: terminal columns
  * @rows: terminal rows

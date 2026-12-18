@@ -247,8 +247,8 @@ gst_control_client_call(
  * @method: the method
  * @params: (nullable): the parameters (copied)
  * @cancellable: (nullable): a #GCancellable
- * @callback: (scope async): called with the result
- * @user_data: (closure callback): data for @callback
+ * @callback: (scope async) (closure user_data): called with the result
+ * @user_data: data for @callback
  *
  * Runs gst_control_client_call() in a worker thread.
  */

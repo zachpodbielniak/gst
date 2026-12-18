@@ -75,9 +75,6 @@ struct _GstWindowClass
 	gpointer padding[4];
 };
 
-GType
-gst_window_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_window_emit_key_event:
  * @self: a window
