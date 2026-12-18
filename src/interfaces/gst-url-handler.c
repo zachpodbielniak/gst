@@ -18,7 +18,7 @@ gst_url_handler_default_init(GstUrlHandlerInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_url_handler_open_url:
  * @self: A #GstUrlHandler instance.
  * @url: The URL to open.

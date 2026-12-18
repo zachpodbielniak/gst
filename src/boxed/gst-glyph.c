@@ -13,7 +13,7 @@
 
 G_DEFINE_BOXED_TYPE(GstGlyph, gst_glyph, gst_glyph_copy, gst_glyph_free)
 
-/**
+/*
  * gst_glyph_new:
  * @rune: Unicode code point
  * @attr: Attribute flags
@@ -46,7 +46,7 @@ gst_glyph_new(
     return glyph;
 }
 
-/**
+/*
  * gst_glyph_new_simple:
  * @rune: Unicode code point
  *
@@ -62,7 +62,7 @@ gst_glyph_new_simple(GstRune rune)
                          GST_COLOR_DEFAULT_FG, GST_COLOR_DEFAULT_BG);
 }
 
-/**
+/*
  * gst_glyph_copy:
  * @glyph: a GstGlyph to copy
  *
@@ -89,7 +89,7 @@ gst_glyph_copy(const GstGlyph *glyph)
     return copy;
 }
 
-/**
+/*
  * gst_glyph_free:
  * @glyph: a GstGlyph to free
  *
@@ -104,7 +104,7 @@ gst_glyph_free(GstGlyph *glyph)
     }
 }
 
-/**
+/*
  * gst_glyph_equal:
  * @a: first glyph
  * @b: second glyph
@@ -134,7 +134,7 @@ gst_glyph_equal(
 			g_strcmp0(a->cluster, b->cluster) == 0);
 }
 
-/**
+/*
  * gst_glyph_is_empty:
  * @glyph: a GstGlyph
  *
@@ -154,7 +154,7 @@ gst_glyph_is_empty(const GstGlyph *glyph)
             (glyph->attr & GST_GLYPH_ATTR_WDUMMY));
 }
 
-/**
+/*
  * gst_glyph_is_wide:
  * @glyph: a GstGlyph
  *
@@ -171,7 +171,7 @@ gst_glyph_is_wide(const GstGlyph *glyph)
     return (glyph->attr & GST_GLYPH_ATTR_WIDE) != 0;
 }
 
-/**
+/*
  * gst_glyph_is_dummy:
  * @glyph: a GstGlyph
  *
@@ -189,7 +189,7 @@ gst_glyph_is_dummy(const GstGlyph *glyph)
     return (glyph->attr & GST_GLYPH_ATTR_WDUMMY) != 0;
 }
 
-/**
+/*
  * gst_glyph_set_attr:
  * @glyph: a GstGlyph
  * @attr: attribute flags to set
@@ -207,7 +207,7 @@ gst_glyph_set_attr(
     glyph->attr |= attr;
 }
 
-/**
+/*
  * gst_glyph_clear_attr:
  * @glyph: a GstGlyph
  * @attr: attribute flags to clear
@@ -224,7 +224,7 @@ gst_glyph_clear_attr(
     glyph->attr &= ~attr;
 }
 
-/**
+/*
  * gst_glyph_has_attr:
  * @glyph: a GstGlyph
  * @attr: attribute flags to check
@@ -243,7 +243,7 @@ gst_glyph_has_attr(
     return (glyph->attr & attr) == attr;
 }
 
-/**
+/*
  * gst_glyph_reset:
  * @glyph: a GstGlyph
  *

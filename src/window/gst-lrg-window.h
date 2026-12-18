@@ -53,7 +53,7 @@ gst_lrg_window_new(
 );
 
 /**
- * gst_lrg_window_get_grl_window:
+ * gst_lrg_window_get_grl_window: (skip)
  * @self: A #GstLrgWindow
  *
  * Returns: (transfer none) (nullable): the underlying #GrlWindow

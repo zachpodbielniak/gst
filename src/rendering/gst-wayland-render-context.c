@@ -400,7 +400,7 @@ static const GstRenderContextOps wayland_ops = {
 	wl_draw_glyph_id
 };
 
-/**
+/*
  * gst_wayland_render_context_init_ops:
  * @ctx: a Wayland render context
  *

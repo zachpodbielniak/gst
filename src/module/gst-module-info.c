@@ -31,7 +31,7 @@ G_DEFINE_BOXED_TYPE(
 	gst_module_info_free
 )
 
-/**
+/*
  * gst_module_info_new:
  * @name: The module name
  * @description: The module description
@@ -58,7 +58,7 @@ gst_module_info_new(
 	return info;
 }
 
-/**
+/*
  * gst_module_info_copy:
  * @self: A #GstModuleInfo
  *
@@ -82,7 +82,7 @@ gst_module_info_copy(const GstModuleInfo *self)
 	return copy;
 }
 
-/**
+/*
  * gst_module_info_free:
  * @self: A #GstModuleInfo
  *
@@ -103,7 +103,7 @@ gst_module_info_free(GstModuleInfo *self)
 	g_slice_free(GstModuleInfo, self);
 }
 
-/**
+/*
  * gst_module_info_get_name:
  * @self: A #GstModuleInfo
  *
@@ -119,7 +119,7 @@ gst_module_info_get_name(const GstModuleInfo *self)
 	return self->name;
 }
 
-/**
+/*
  * gst_module_info_get_description:
  * @self: A #GstModuleInfo
  *
@@ -135,7 +135,7 @@ gst_module_info_get_description(const GstModuleInfo *self)
 	return self->description;
 }
 
-/**
+/*
  * gst_module_info_get_version:
  * @self: A #GstModuleInfo
  *

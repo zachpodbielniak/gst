@@ -122,7 +122,7 @@ sel_terminal_resized(GstTerminal *term, gint cols, gint rows, GstSelection *sel)
 	gst_selection_clear(sel);
 }
 
-/**
+/*
  * gst_selection_new:
  * @term: a #GstTerminal
  *
@@ -339,7 +339,7 @@ sel_snap(
 	}
 }
 
-/**
+/*
  * gst_selection_start:
  * @sel: a #GstSelection
  * @col: starting column (0-based)
@@ -374,7 +374,7 @@ gst_selection_start(
 	}
 }
 
-/**
+/*
  * gst_selection_extend:
  * @sel: a #GstSelection
  * @col: current column
@@ -425,7 +425,7 @@ gst_selection_extend(
 	sel->mode = done ? GST_SELECTION_IDLE : GST_SELECTION_READY;
 }
 
-/**
+/*
  * gst_selection_clear:
  * @sel: a #GstSelection
  *
@@ -444,7 +444,7 @@ gst_selection_clear(GstSelection *sel)
 	sel->ob.x = -1;
 }
 
-/**
+/*
  * gst_selection_scroll:
  * @sel: a #GstSelection
  * @orig: origin row of scroll
@@ -489,7 +489,7 @@ gst_selection_scroll(
 	}
 }
 
-/**
+/*
  * gst_selection_selected:
  * @sel: a #GstSelection
  * @col: column to check
@@ -539,7 +539,7 @@ gst_selection_selected(
 	       (row != sel->ne.y || left <= sel->ne.x);
 }
 
-/**
+/*
  * gst_selection_is_empty:
  * @sel: a #GstSelection
  *
@@ -557,7 +557,7 @@ gst_selection_is_empty(GstSelection *sel)
 	        sel->mode == GST_SELECTION_EMPTY);
 }
 
-/**
+/*
  * gst_selection_get_text:
  * @sel: a #GstSelection
  *
@@ -674,7 +674,7 @@ gst_selection_get_text(GstSelection *sel)
 	return g_string_free(str, FALSE);
 }
 
-/**
+/*
  * gst_selection_get_mode:
  * @sel: a #GstSelection
  *
@@ -689,7 +689,7 @@ gst_selection_get_mode(GstSelection *sel)
 	return sel->mode;
 }
 
-/**
+/*
  * gst_selection_set_range:
  * @sel: a #GstSelection
  * @start_col: starting column

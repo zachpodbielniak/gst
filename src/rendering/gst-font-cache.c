@@ -322,7 +322,7 @@ gst_font_cache_init(GstFontCache *self)
 	self->fonts_loaded = FALSE;
 }
 
-/**
+/*
  * gst_font_cache_new:
  *
  * Creates a new font cache instance.
@@ -335,7 +335,7 @@ gst_font_cache_new(void)
 	return (GstFontCache *)g_object_new(GST_TYPE_FONT_CACHE, NULL);
 }
 
-/**
+/*
  * gst_font_cache_clear:
  * @self: A #GstFontCache
  *
@@ -359,7 +359,7 @@ gst_font_cache_clear(GstFontCache *self)
 	self->frc_len = 0;
 }
 
-/**
+/*
  * gst_font_cache_load_fonts:
  * @self: A #GstFontCache
  * @display: X11 display connection
@@ -480,7 +480,7 @@ gst_font_cache_load_fonts(
 	return TRUE;
 }
 
-/**
+/*
  * gst_font_cache_unload_fonts:
  * @self: A #GstFontCache
  *
@@ -507,7 +507,7 @@ gst_font_cache_unload_fonts(GstFontCache *self)
 	self->fonts_loaded = FALSE;
 }
 
-/**
+/*
  * gst_font_cache_get_font:
  * @self: A #GstFontCache
  * @style: font style to retrieve
@@ -537,7 +537,7 @@ gst_font_cache_get_font(
 	}
 }
 
-/**
+/*
  * gst_font_cache_get_char_width:
  * @self: A #GstFontCache
  *
@@ -551,7 +551,7 @@ gst_font_cache_get_char_width(GstFontCache *self)
 	return self->cw;
 }
 
-/**
+/*
  * gst_font_cache_get_char_height:
  * @self: A #GstFontCache
  *
@@ -565,7 +565,7 @@ gst_font_cache_get_char_height(GstFontCache *self)
 	return self->ch;
 }
 
-/**
+/*
  * gst_font_cache_lookup_glyph:
  * @self: A #GstFontCache
  * @rune: Unicode code point
@@ -686,7 +686,7 @@ gst_font_cache_lookup_glyph(
 	return (glyphidx != 0);
 }
 
-/**
+/*
  * gst_font_cache_get_used_font:
  * @self: A #GstFontCache
  *
@@ -703,7 +703,7 @@ gst_font_cache_get_used_font(GstFontCache *self)
 	return self->used_font;
 }
 
-/**
+/*
  * gst_font_cache_get_font_size:
  * @self: A #GstFontCache
  *
@@ -717,7 +717,7 @@ gst_font_cache_get_font_size(GstFontCache *self)
 	return self->used_fontsize;
 }
 
-/**
+/*
  * gst_font_cache_get_default_font_size:
  * @self: A #GstFontCache
  *
@@ -731,7 +731,7 @@ gst_font_cache_get_default_font_size(GstFontCache *self)
 	return self->default_fontsize;
 }
 
-/**
+/*
  * gst_font_cache_load_spare_fonts:
  * @self: A #GstFontCache
  * @fonts: (array zero-terminated=1): NULL-terminated array of font spec strings

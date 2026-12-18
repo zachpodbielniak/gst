@@ -1419,7 +1419,7 @@ gst_x11_renderer_init(GstX11Renderer *self)
 
 /* ===== Public API ===== */
 
-/**
+/*
  * gst_x11_renderer_new:
  * @terminal: the terminal to render
  * @display: X11 display
@@ -1519,7 +1519,7 @@ x11_override_color(
 	}
 }
 
-/**
+/*
  * gst_x11_renderer_load_colors:
  * @self: A #GstX11Renderer
  * @config: (nullable): A #GstConfig for palette and color overrides
@@ -1639,7 +1639,7 @@ gst_x11_renderer_load_colors(
 	return TRUE;
 }
 
-/**
+/*
  * gst_x11_renderer_set_color:
  * @self: A #GstX11Renderer
  * @index: color index
@@ -1670,7 +1670,7 @@ gst_x11_renderer_set_color(
 	return TRUE;
 }
 
-/**
+/*
  * gst_x11_renderer_get_font_cache:
  * @self: A #GstX11Renderer
  *
@@ -1684,7 +1684,7 @@ gst_x11_renderer_get_font_cache(GstX11Renderer *self)
 	return self->font_cache;
 }
 
-/**
+/*
  * gst_x11_renderer_set_win_mode:
  * @self: A #GstX11Renderer
  * @mode: new window mode flags
@@ -1701,7 +1701,7 @@ gst_x11_renderer_set_win_mode(
 	self->win_mode = mode;
 }
 
-/**
+/*
  * gst_x11_renderer_get_win_mode:
  * @self: A #GstX11Renderer
  *
@@ -1715,7 +1715,7 @@ gst_x11_renderer_get_win_mode(GstX11Renderer *self)
 	return self->win_mode;
 }
 
-/**
+/*
  * gst_x11_renderer_set_selection:
  * @self: A #GstX11Renderer
  * @selection: (transfer none): A #GstSelection for highlight checks

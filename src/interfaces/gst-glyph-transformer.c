@@ -18,7 +18,7 @@ gst_glyph_transformer_default_init(GstGlyphTransformerInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_glyph_transformer_transform_glyph:
  * @self: A #GstGlyphTransformer instance.
  * @codepoint: The Unicode codepoint of the glyph.

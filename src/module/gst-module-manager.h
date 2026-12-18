@@ -20,9 +20,6 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE(GstModuleManager, gst_module_manager, GST, MODULE_MANAGER, GObject)
 
-GType
-gst_module_manager_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_module_manager_new:
  *
@@ -599,7 +596,7 @@ gst_module_manager_dispatch_key_event_full(
 /**
  * GstActionExecutor:
  * @action: the action to run
- * @user_data: the data given to gst_module_manager_set_action_executor()
+ * @user_data: (closure): the data given to gst_module_manager_set_action_executor()
  *
  * Runs a core #GstAction (clipboard, paste, zoom, command output) the way
  * its key binding would. The host owns these actions because they touch
@@ -615,9 +612,10 @@ typedef gboolean (*GstActionExecutor)(
 /**
  * gst_module_manager_set_action_executor:
  * @self: a module manager
- * @executor: (scope notified) (nullable): the host's executor, or %NULL
- * @user_data: (closure executor): data for @executor
- * @destroy: (destroy user_data) (nullable): frees @user_data
+ * @executor: (scope notified) (nullable) (closure user_data) (destroy destroy):
+ *   the host's executor, or %NULL
+ * @user_data: data for @executor
+ * @destroy: (nullable): frees @user_data
  *
  * Installs the host's action executor. The control socket's action.run
  * goes through it, so a script runs an action exactly as a key would.

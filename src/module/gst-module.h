@@ -42,9 +42,6 @@ struct _GstModuleClass
 	gpointer padding[7];
 };
 
-GType
-gst_module_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_module_activate:
  * @self: A #GstModule

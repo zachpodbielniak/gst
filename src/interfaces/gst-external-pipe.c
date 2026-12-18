@@ -18,7 +18,7 @@ gst_external_pipe_default_init(GstExternalPipeInterface *iface)
 	(void)iface;
 }
 
-/**
+/*
  * gst_external_pipe_pipe_data:
  * @self: A #GstExternalPipe instance.
  * @command: The command to pipe data to.

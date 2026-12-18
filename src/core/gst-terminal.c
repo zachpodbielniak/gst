@@ -838,7 +838,7 @@ gst_terminal_get_rows(GstTerminal *term)
 
 /* ===== Cursor Movement ===== */
 
-/**
+/*
  * gst_terminal_move_to:
  *
  * Move cursor with bounds checking. ORIGIN mode constrains to scroll region.
@@ -869,7 +869,7 @@ gst_terminal_move_to(
 	priv->cursor.y = CLAMP(y, miny, maxy);
 }
 
-/**
+/*
  * gst_terminal_move_to_abs:
  *
  * Move cursor to absolute position, adjusted for ORIGIN mode.
@@ -3385,7 +3385,7 @@ gst_terminal_write(
 
 /* ===== Key-to-escape-sequence mapping ===== */
 
-/**
+/*
  * gst_terminal_key_event:
  * @self: a #GstTerminal
  * @keyval: unshifted X11-compatible keysym

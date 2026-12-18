@@ -83,7 +83,7 @@ init_glyphs(
     }
 }
 
-/**
+/*
  * gst_line_new:
  * @cols: number of columns
  *
@@ -111,7 +111,7 @@ gst_line_new(gint cols)
     return line;
 }
 
-/**
+/*
  * gst_line_copy:
  * @line: a GstLine to copy
  *
@@ -143,7 +143,7 @@ gst_line_copy(const GstLine *line)
     return copy;
 }
 
-/**
+/*
  * gst_line_free:
  * @line: a GstLine to free
  *
@@ -163,7 +163,7 @@ gst_line_free(GstLine *line)
     }
 }
 
-/**
+/*
  * gst_line_resize:
  * @line: a GstLine
  * @new_cols: new number of columns
@@ -212,7 +212,7 @@ gst_line_resize(
     line->flags |= GST_LINE_FLAG_DIRTY;
 }
 
-/**
+/*
  * gst_line_get_glyph:
  * @line: a GstLine
  * @col: column index (0-based)
@@ -236,7 +236,7 @@ gst_line_get_glyph(
     return &line->glyphs[col];
 }
 
-/**
+/*
  * gst_line_get_glyph_const:
  * @line: a GstLine
  * @col: column index (0-based)
@@ -259,7 +259,7 @@ gst_line_get_glyph_const(
     return &line->glyphs[col];
 }
 
-/**
+/*
  * gst_line_set_glyph:
  * @line: a GstLine
  * @col: column index (0-based)
@@ -283,7 +283,7 @@ gst_line_set_glyph(
     line->flags |= GST_LINE_FLAG_DIRTY;
 }
 
-/**
+/*
  * gst_line_clear:
  * @line: a GstLine
  *
@@ -300,7 +300,7 @@ gst_line_clear(GstLine *line)
     line->flags |= GST_LINE_FLAG_DIRTY;
 }
 
-/**
+/*
  * gst_line_clear_range:
  * @line: a GstLine
  * @start: starting column (inclusive)
@@ -339,7 +339,7 @@ gst_line_clear_range(
     line->flags |= GST_LINE_FLAG_DIRTY;
 }
 
-/**
+/*
  * gst_line_clear_to_end:
  * @line: a GstLine
  * @col: starting column
@@ -356,7 +356,7 @@ gst_line_clear_to_end(
     gst_line_clear_range(line, col, line->len);
 }
 
-/**
+/*
  * gst_line_clear_to_start:
  * @line: a GstLine
  * @col: ending column (inclusive)
@@ -373,7 +373,7 @@ gst_line_clear_to_start(
     gst_line_clear_range(line, 0, col + 1);
 }
 
-/**
+/*
  * gst_line_delete_chars:
  * @line: a GstLine
  * @col: starting column
@@ -421,7 +421,7 @@ gst_line_delete_chars(
     line->flags |= GST_LINE_FLAG_DIRTY;
 }
 
-/**
+/*
  * gst_line_insert_blanks:
  * @line: a GstLine
  * @col: starting column
@@ -466,7 +466,7 @@ gst_line_insert_blanks(
     line->flags |= GST_LINE_FLAG_DIRTY;
 }
 
-/**
+/*
  * gst_line_is_dirty:
  * @line: a GstLine
  *
@@ -482,7 +482,7 @@ gst_line_is_dirty(const GstLine *line)
     return (line->flags & GST_LINE_FLAG_DIRTY) != 0;
 }
 
-/**
+/*
  * gst_line_set_dirty:
  * @line: a GstLine
  * @dirty: whether the line is dirty
@@ -503,7 +503,7 @@ gst_line_set_dirty(
     }
 }
 
-/**
+/*
  * gst_line_is_wrapped:
  * @line: a GstLine
  *
@@ -519,7 +519,7 @@ gst_line_is_wrapped(const GstLine *line)
     return (line->flags & GST_LINE_FLAG_WRAPPED) != 0;
 }
 
-/**
+/*
  * gst_line_set_wrapped:
  * @line: a GstLine
  * @wrapped: whether the line is wrapped
@@ -543,7 +543,7 @@ gst_line_set_wrapped(
     }
 }
 
-/**
+/*
  * gst_line_to_string:
  * @line: a GstLine
  *
@@ -561,7 +561,7 @@ gst_line_to_string(const GstLine *line)
     return gst_line_to_string_range(line, 0, line->len);
 }
 
-/**
+/*
  * gst_line_to_string_range:
  * @line: a GstLine
  * @start: starting column
@@ -611,7 +611,7 @@ gst_line_to_string_range(
     return g_string_free(str, FALSE);
 }
 
-/**
+/*
  * gst_line_find_last_nonspace:
  * @line: a GstLine
  *

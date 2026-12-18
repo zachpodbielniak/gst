@@ -1613,7 +1613,7 @@ gst_wayland_renderer_init(GstWaylandRenderer *self)
 
 /* ===== Public API ===== */
 
-/**
+/*
  * gst_wayland_renderer_new:
  * @terminal: the terminal to render
  * @wl_window: Wayland window (display/surface/shm extracted internally)
@@ -1668,7 +1668,7 @@ gst_wayland_renderer_new(
 	return self;
 }
 
-/**
+/*
  * gst_wayland_renderer_load_colors:
  * @self: A #GstWaylandRenderer
  * @config: (nullable): A #GstConfig for palette and color overrides
@@ -1819,7 +1819,7 @@ gst_wayland_renderer_load_colors(
 	return TRUE;
 }
 
-/**
+/*
  * gst_wayland_renderer_set_win_mode:
  * @self: A #GstWaylandRenderer
  * @mode: new window mode flags
@@ -1836,7 +1836,7 @@ gst_wayland_renderer_set_win_mode(
 	self->win_mode = mode;
 }
 
-/**
+/*
  * gst_wayland_renderer_get_win_mode:
  * @self: A #GstWaylandRenderer
  *
@@ -1852,7 +1852,7 @@ gst_wayland_renderer_get_win_mode(GstWaylandRenderer *self)
 	return self->win_mode;
 }
 
-/**
+/*
  * gst_wayland_renderer_set_selection:
  * @self: A #GstWaylandRenderer
  * @selection: (transfer none): A #GstSelection for highlight checks

@@ -389,7 +389,7 @@ shell_expand(
 
 /* --- Public API --- */
 
-/**
+/*
  * gst_config_compiler_new:
  * @error: (nullable): return location for a #GError, or %NULL
  *
@@ -423,7 +423,7 @@ gst_config_compiler_new(GError **error)
 	return self;
 }
 
-/**
+/*
  * gst_config_compiler_find_config:
  * @self: a #GstConfigCompiler
  *
@@ -487,7 +487,7 @@ gst_config_compiler_find_config(GstConfigCompiler *self)
 	return NULL;
 }
 
-/**
+/*
  * gst_config_compiler_compile:
  * @self: a #GstConfigCompiler
  * @source_path: path to the C configuration source file
@@ -587,7 +587,7 @@ gst_config_compiler_compile(
 	return so_path;
 }
 
-/**
+/*
  * gst_config_compiler_load_and_apply:
  * @self: a #GstConfigCompiler
  * @so_path: path to the compiled shared object

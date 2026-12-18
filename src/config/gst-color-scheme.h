@@ -19,9 +19,6 @@ struct _GstConfig;
 
 G_DECLARE_FINAL_TYPE(GstColorScheme, gst_color_scheme, GST, COLOR_SCHEME, GObject)
 
-GType
-gst_color_scheme_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_color_scheme_new:
  * @name: The name of the color scheme

@@ -31,9 +31,6 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE(GstX11Renderer, gst_x11_renderer, GST, X11_RENDERER, GstRenderer)
 
-GType
-gst_x11_renderer_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_x11_renderer_new:
  * @terminal: the terminal to render

@@ -22,8 +22,6 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE(GstSelection, gst_selection, GST, SELECTION, GObject)
 
-GType gst_selection_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_selection_new:
  * @term: a #GstTerminal that owns this selection

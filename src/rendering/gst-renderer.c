@@ -303,7 +303,7 @@ gst_renderer_finish_draw(GstRenderer *self)
 	}
 }
 
-/**
+/*
  * gst_renderer_capture_screenshot:
  * @self: A #GstRenderer
  * @out_width: (out) (optional): location to store the image width
@@ -336,7 +336,7 @@ gst_renderer_capture_screenshot(
 	return NULL;
 }
 
-/**
+/*
  * gst_renderer_get_terminal:
  * @self: A #GstRenderer
  *

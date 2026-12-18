@@ -25,7 +25,7 @@
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
 
-/**
+/*
  * gst_keybind_lookup_event:
  * @bindings: (nullable) (element-type GstKeybind): configured bindings
  * @keyval: translated keysym
@@ -89,7 +89,7 @@ static const struct {
 
 /* ===== Action string conversion ===== */
 
-/**
+/*
  * gst_action_from_string:
  * @str: Action name string
  *
@@ -115,7 +115,7 @@ gst_action_from_string(const gchar *str)
 	return GST_ACTION_NONE;
 }
 
-/**
+/*
  * gst_action_to_string:
  * @action: A #GstAction value
  *
@@ -175,7 +175,7 @@ parse_modifier_token(const gchar *token)
 
 /* ===== Key binding parsing ===== */
 
-/**
+/*
  * gst_keybind_parse:
  * @key_str: Key binding string (e.g. "Ctrl+Shift+c")
  * @action_str: Action name string (e.g. "clipboard_copy")
@@ -274,7 +274,7 @@ gst_keybind_parse(
 
 /* ===== Mouse binding parsing ===== */
 
-/**
+/*
  * gst_mousebind_parse:
  * @key_str: Mouse binding string (e.g. "Shift+Button4")
  * @action_str: Action name string
@@ -362,7 +362,7 @@ gst_mousebind_parse(
 
 /* ===== X11 state conversion ===== */
 
-/**
+/*
  * gst_key_mod_from_x11_state:
  * @state: X11 modifier state bitmask
  *
@@ -399,7 +399,7 @@ gst_key_mod_from_x11_state(guint state)
 
 /* ===== Lookup functions ===== */
 
-/**
+/*
  * gst_keybind_lookup:
  * @bindings: (element-type GstKeybind): Array of key bindings
  * @keyval: X11 keysym to look up
@@ -445,7 +445,7 @@ gst_keybind_lookup(
 	return GST_ACTION_NONE;
 }
 
-/**
+/*
  * gst_mousebind_lookup:
  * @bindings: (element-type GstMousebind): Array of mouse bindings
  * @button: Mouse button number (X11 Button1-Button9)

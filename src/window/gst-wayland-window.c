@@ -2539,7 +2539,7 @@ gst_wayland_window_init(GstWaylandWindow *self)
 
 /* ===== Public API ===== */
 
-/**
+/*
  * gst_wayland_window_new:
  * @cols: terminal columns
  * @rows: terminal rows
@@ -2692,7 +2692,7 @@ gst_wayland_window_new(
 	return self;
 }
 
-/**
+/*
  * gst_wayland_window_get_display:
  * @self: A #GstWaylandWindow
  *
@@ -2706,7 +2706,7 @@ gst_wayland_window_get_display(GstWaylandWindow *self)
 	return self->display;
 }
 
-/**
+/*
  * gst_wayland_window_get_surface:
  * @self: A #GstWaylandWindow
  *
@@ -2720,7 +2720,7 @@ gst_wayland_window_get_surface(GstWaylandWindow *self)
 	return self->surface;
 }
 
-/**
+/*
  * gst_wayland_window_get_shm:
  * @self: A #GstWaylandWindow
  *
@@ -2734,7 +2734,7 @@ gst_wayland_window_get_shm(GstWaylandWindow *self)
 	return self->shm;
 }
 
-/**
+/*
  * gst_wayland_window_get_opacity:
  * @self: A #GstWaylandWindow
  *

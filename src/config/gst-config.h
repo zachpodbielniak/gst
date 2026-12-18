@@ -128,9 +128,6 @@ struct _GstConfig
 	gchar *control_name;
 };
 
-GType
-gst_config_get_type(void) G_GNUC_CONST;
-
 /**
  * gst_config_new:
  *

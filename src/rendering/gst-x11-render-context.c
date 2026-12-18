@@ -373,7 +373,7 @@ static const GstRenderContextOps x11_ops = {
 
 /* ===== Public API ===== */
 
-/**
+/*
  * gst_x11_render_context_init_ops:
  * @ctx: an X11 render context
  *

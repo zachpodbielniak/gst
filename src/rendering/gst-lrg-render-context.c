@@ -266,7 +266,7 @@ static const GstRenderContextOps lrg_ops = {
 	lrg_draw_glyph_id
 };
 
-/**
+/*
  * gst_lrg_render_context_init_ops:
  * @ctx: an LRG render context
  *
