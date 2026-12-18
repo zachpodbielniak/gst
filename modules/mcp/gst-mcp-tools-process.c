@@ -23,40 +23,13 @@
 #include "../../src/core/gst-terminal.h"
 #include "../../src/core/gst-pty.h"
 #include "../../src/module/gst-module-manager.h"
+#include "../../src/util/gst-introspect.h"
 
-/*
- * get_fg_pid:
- *
- * Gets the foreground process group ID from the PTY fd.
- * Returns -1 on failure.
- */
-static pid_t
-get_fg_pid(gint pty_fd)
+/* The PTY, or NULL. */
+static gpointer
+get_pty(void)
 {
-	pid_t fg;
-
-	fg = tcgetpgrp(pty_fd);
-	return fg;
-}
-
-/*
- * read_proc_file:
- *
- * Reads the contents of a /proc file into a string.
- * Returns a newly allocated string or NULL on failure.
- */
-static gchar *
-read_proc_file(const gchar *path)
-{
-	gchar *contents = NULL;
-	gsize length = 0;
-
-	if (!g_file_get_contents(path, &contents, &length, NULL)) {
-		return NULL;
-	}
-	/* Strip trailing newline */
-	g_strchomp(contents);
-	return contents;
+	return gst_module_manager_get_pty(gst_module_manager_get_default());
 }
 
 /* ===== get_foreground_process ===== */
@@ -74,84 +47,17 @@ handle_get_foreground_process(
 	JsonObject  *arguments,
 	gpointer     user_data
 ){
-	GstModuleManager *mgr;
-	GstPty *pty;
-	pid_t fg_pid;
-	gint pty_fd;
-	g_autofree gchar *comm_path = NULL;
-	g_autofree gchar *cmdline_path = NULL;
-	g_autofree gchar *comm = NULL;
-	g_autofree gchar *cmdline_raw = NULL;
-	gchar *json_str;
-	JsonBuilder *builder;
-	JsonGenerator *gen;
-	McpToolResult *result;
+	GError *error;
+	JsonNode *node;
 
 	(void)server;
 	(void)name;
 	(void)arguments;
 	(void)user_data;
 
-	mgr = gst_module_manager_get_default();
-	pty = (GstPty *)gst_module_manager_get_pty(mgr);
-	if (pty == NULL || !gst_pty_is_running(pty)) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, "PTY not available or not running");
-		return result;
-	}
-
-	pty_fd = gst_pty_get_fd(pty);
-	fg_pid = get_fg_pid(pty_fd);
-	if (fg_pid < 0) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, "Could not determine foreground process");
-		return result;
-	}
-
-	/* Read /proc/<pid>/comm */
-	comm_path = g_strdup_printf("/proc/%d/comm", (int)fg_pid);
-	comm = read_proc_file(comm_path);
-
-	/* Read /proc/<pid>/cmdline (NUL-separated) */
-	cmdline_path = g_strdup_printf("/proc/%d/cmdline", (int)fg_pid);
-	{
-		gchar *raw = NULL;
-		gsize raw_len = 0;
-		gsize i;
-
-		if (g_file_get_contents(cmdline_path, &raw, &raw_len, NULL)) {
-			/* Replace NUL separators with spaces */
-			for (i = 0; i < raw_len; i++) {
-				if (raw[i] == '\0') {
-					raw[i] = ' ';
-				}
-			}
-			g_strchomp(raw);
-			cmdline_raw = raw;
-		}
-	}
-
-	builder = json_builder_new();
-	json_builder_begin_object(builder);
-	json_builder_set_member_name(builder, "pid");
-	json_builder_add_int_value(builder, fg_pid);
-	json_builder_set_member_name(builder, "command");
-	json_builder_add_string_value(builder, comm != NULL ? comm : "unknown");
-	json_builder_set_member_name(builder, "cmdline");
-	json_builder_add_string_value(builder, cmdline_raw != NULL ? cmdline_raw : "");
-	json_builder_end_object(builder);
-
-	gen = json_generator_new();
-	json_generator_set_root(gen, json_builder_get_root(builder));
-	json_str = json_generator_to_data(gen, NULL);
-	g_object_unref(gen);
-	g_object_unref(builder);
-
-	result = mcp_tool_result_new(FALSE);
-	mcp_tool_result_add_text(result, json_str);
-	g_free(json_str);
-
-	return result;
+	error = NULL;
+	node = gst_introspect_foreground(get_pty(), &error);
+	return gst_mcp_tool_result_from_json(node, error);
 }
 
 /* ===== get_working_directory ===== */
@@ -169,67 +75,30 @@ handle_get_working_directory(
 	JsonObject  *arguments,
 	gpointer     user_data
 ){
-	GstModuleManager *mgr;
-	GstPty *pty;
-	pid_t fg_pid;
-	gint pty_fd;
-	g_autofree gchar *cwd_path = NULL;
+	g_autoptr(JsonBuilder) builder = NULL;
 	g_autofree gchar *cwd = NULL;
-	gchar *json_str;
-	JsonBuilder *builder;
-	JsonGenerator *gen;
-	McpToolResult *result;
+	g_autoptr(JsonNode) idle = NULL;
+	GError *error;
 
 	(void)server;
 	(void)name;
 	(void)arguments;
 	(void)user_data;
 
-	mgr = gst_module_manager_get_default();
-	pty = (GstPty *)gst_module_manager_get_pty(mgr);
-	if (pty == NULL || !gst_pty_is_running(pty)) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, "PTY not available or not running");
-		return result;
-	}
-
-	pty_fd = gst_pty_get_fd(pty);
-	fg_pid = get_fg_pid(pty_fd);
-	if (fg_pid < 0) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, "Could not determine foreground process");
-		return result;
-	}
-
-	cwd_path = g_strdup_printf("/proc/%d/cwd", (int)fg_pid);
-	cwd = g_file_read_link(cwd_path, NULL);
-
-	if (cwd == NULL) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result,
-			"Could not read working directory (permission denied?)");
-		return result;
-	}
-
+	error = NULL;
+	cwd = gst_introspect_foreground_cwd(get_pty(), &error);
+	if (cwd == NULL)
+		return gst_mcp_tool_result_from_json(NULL, error);
+	idle = gst_introspect_idle(get_pty(), NULL);
 	builder = json_builder_new();
 	json_builder_begin_object(builder);
 	json_builder_set_member_name(builder, "pid");
-	json_builder_add_int_value(builder, fg_pid);
+	json_builder_add_int_value(builder, idle != NULL
+		? json_object_get_int_member(json_node_get_object(idle), "foreground_pid") : -1);
 	json_builder_set_member_name(builder, "path");
 	json_builder_add_string_value(builder, cwd);
 	json_builder_end_object(builder);
-
-	gen = json_generator_new();
-	json_generator_set_root(gen, json_builder_get_root(builder));
-	json_str = json_generator_to_data(gen, NULL);
-	g_object_unref(gen);
-	g_object_unref(builder);
-
-	result = mcp_tool_result_new(FALSE);
-	mcp_tool_result_add_text(result, json_str);
-	g_free(json_str);
-
-	return result;
+	return gst_mcp_tool_result_from_json(json_builder_get_root(builder), NULL);
 }
 
 /* ===== is_shell_idle ===== */
@@ -247,62 +116,17 @@ handle_is_shell_idle(
 	JsonObject  *arguments,
 	gpointer     user_data
 ){
-	GstModuleManager *mgr;
-	GstPty *pty;
-	pid_t shell_pid, fg_pid;
-	gint pty_fd;
-	gboolean idle;
-	gchar *json_str;
-	JsonBuilder *builder;
-	JsonGenerator *gen;
-	McpToolResult *result;
+	GError *error;
+	JsonNode *node;
 
 	(void)server;
 	(void)name;
 	(void)arguments;
 	(void)user_data;
 
-	mgr = gst_module_manager_get_default();
-	pty = (GstPty *)gst_module_manager_get_pty(mgr);
-	if (pty == NULL || !gst_pty_is_running(pty)) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, "PTY not available or not running");
-		return result;
-	}
-
-	shell_pid = gst_pty_get_child_pid(pty);
-	pty_fd = gst_pty_get_fd(pty);
-	fg_pid = get_fg_pid(pty_fd);
-
-	if (fg_pid < 0) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, "Could not determine foreground process");
-		return result;
-	}
-
-	idle = (fg_pid == shell_pid);
-
-	builder = json_builder_new();
-	json_builder_begin_object(builder);
-	json_builder_set_member_name(builder, "idle");
-	json_builder_add_boolean_value(builder, idle);
-	json_builder_set_member_name(builder, "shell_pid");
-	json_builder_add_int_value(builder, shell_pid);
-	json_builder_set_member_name(builder, "foreground_pid");
-	json_builder_add_int_value(builder, fg_pid);
-	json_builder_end_object(builder);
-
-	gen = json_generator_new();
-	json_generator_set_root(gen, json_builder_get_root(builder));
-	json_str = json_generator_to_data(gen, NULL);
-	g_object_unref(gen);
-	g_object_unref(builder);
-
-	result = mcp_tool_result_new(FALSE);
-	mcp_tool_result_add_text(result, json_str);
-	g_free(json_str);
-
-	return result;
+	error = NULL;
+	node = gst_introspect_idle(get_pty(), &error);
+	return gst_mcp_tool_result_from_json(node, error);
 }
 
 /* ===== get_pty_info ===== */
@@ -321,13 +145,6 @@ handle_get_pty_info(
 	gpointer     user_data
 ){
 	GstModuleManager *mgr;
-	GstTerminal *term;
-	GstPty *pty;
-	gint cols, rows;
-	gchar *json_str;
-	JsonBuilder *builder;
-	JsonGenerator *gen;
-	McpToolResult *result;
 
 	(void)server;
 	(void)name;
@@ -335,40 +152,12 @@ handle_get_pty_info(
 	(void)user_data;
 
 	mgr = gst_module_manager_get_default();
-	term = (GstTerminal *)gst_module_manager_get_terminal(mgr);
-	pty = (GstPty *)gst_module_manager_get_pty(mgr);
-
-	if (term == NULL || pty == NULL) {
-		result = mcp_tool_result_new(TRUE);
-		mcp_tool_result_add_text(result, "Terminal or PTY not available");
-		return result;
+	if (gst_module_manager_get_terminal(mgr) == NULL || gst_module_manager_get_pty(mgr) == NULL) {
+		return gst_mcp_tool_result_from_json(NULL, g_error_new_literal(G_IO_ERROR,
+			G_IO_ERROR_NOT_FOUND, "Terminal or PTY not available"));
 	}
-
-	gst_terminal_get_size(term, &cols, &rows);
-
-	builder = json_builder_new();
-	json_builder_begin_object(builder);
-	json_builder_set_member_name(builder, "cols");
-	json_builder_add_int_value(builder, cols);
-	json_builder_set_member_name(builder, "rows");
-	json_builder_add_int_value(builder, rows);
-	json_builder_set_member_name(builder, "child_pid");
-	json_builder_add_int_value(builder, gst_pty_get_child_pid(pty));
-	json_builder_set_member_name(builder, "running");
-	json_builder_add_boolean_value(builder, gst_pty_is_running(pty));
-	json_builder_end_object(builder);
-
-	gen = json_generator_new();
-	json_generator_set_root(gen, json_builder_get_root(builder));
-	json_str = json_generator_to_data(gen, NULL);
-	g_object_unref(gen);
-	g_object_unref(builder);
-
-	result = mcp_tool_result_new(FALSE);
-	mcp_tool_result_add_text(result, json_str);
-	g_free(json_str);
-
-	return result;
+	return gst_mcp_tool_result_from_json(gst_introspect_pty(
+		gst_module_manager_get_terminal(mgr), gst_module_manager_get_pty(mgr)), NULL);
 }
 
 /* ===== Tool Registration ===== */

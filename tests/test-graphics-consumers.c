@@ -15,6 +15,7 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(GstLine, gst_line_free)
 
 #ifdef GST_TEST_MCP
 #include "../modules/mcp/gst-mcp-tools-url.c"
+#include "../src/util/gst-introspect.h"
 #endif
 #ifdef GST_TEST_WEBVIEW
 #include "../modules/webview/gst-webview-server.c"
@@ -208,13 +209,13 @@ test_url_columns(void)
 
 	gst_terminal_write(term, "\344\270\255e\314\201URL", -1);
 	line = gst_terminal_get_line(term, 0);
-	url_match_columns(line, 6, 9, &start, &end);
+	gst_introspect_match_columns(line, 6, 9, &start, &end);
 	g_assert_cmpint(start, ==, 3);
 	g_assert_cmpint(end, ==, 6);
-	url_match_columns(line, 4, 6, &start, &end);
+	gst_introspect_match_columns(line, 4, 6, &start, &end);
 	g_assert_cmpint(start, ==, 2);
 	g_assert_cmpint(end, ==, 3);
-	url_match_columns(line, 0, 3, &start, &end);
+	gst_introspect_match_columns(line, 0, 3, &start, &end);
 	g_assert_cmpint(start, ==, 0);
 	g_assert_cmpint(end, ==, 2);
 }

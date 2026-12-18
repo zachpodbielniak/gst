@@ -8,8 +8,8 @@
 
 # Version
 VERSION_MAJOR := 0
-VERSION_MINOR := 4
-VERSION_MICRO := 12
+VERSION_MINOR := 5
+VERSION_MICRO := 0
 VERSION := $(VERSION_MAJOR).$(VERSION_MINOR).$(VERSION_MICRO)
 
 # Installation directories
@@ -22,6 +22,7 @@ LIBDIR_SUFFIX := $(shell if [ -d /usr/lib64 ]; then echo lib64; else echo lib; f
 LIBDIR ?= $(PREFIX)/$(LIBDIR_SUFFIX)
 INCLUDEDIR ?= $(PREFIX)/include
 DATADIR ?= $(PREFIX)/share
+MANDIR ?= $(DATADIR)/man
 PKGCONFIGDIR ?= $(LIBDIR)/pkgconfig
 GIRDIR ?= $(DATADIR)/gir-1.0
 TYPELIBDIR ?= $(LIBDIR)/girepository-1.0

@@ -79,6 +79,20 @@ Mouse wheel scrolling is handled via the configurable [[../keybindings.org][mous
 - Press =Shift+End= or =Ctrl+Shift+End= to return to live output
 - New output accumulates while you browse history -- you won't lose anything
 
+** Control Socket
+:PROPERTIES:
+:CUSTOM_ID: control-socket
+:END:
+While active, the module adds three methods to the [[file:../control.org][control socket]] (a =GstControlProvider=):
+
+| Method              | Params                                          | gstctl                         |
+|---------------------+-------------------------------------------------+--------------------------------|
+| =scrollback.read=   | =offset?= (0 = newest), =count?= (100, max 1000) | =gstctl scrollback [N] [--offset N]= |
+| =scrollback.search= | =pattern=, =limit?= (50), =ignore_case?= (true)  | =gstctl search PATTERN [--limit N] [--case]= |
+| =scrollback.scroll= | =to?: top/bottom=, =lines?= (+older, -newer)    | =gstctl scroll up/down [N]=, =gstctl scroll top/bottom= |
+
+Lines come back with their trailing blanks trimmed. The module also answers the scroll actions for =action.run= through its =run-action= signal, so =gstctl action scroll_top= behaves like the key. The MCP tools =read_scrollback= and =search_scrollback= use the same =gst_scrollback_module_read_json()= / =_search_json()=.
+
 ** Notes
 :PROPERTIES:
 :CUSTOM_ID: notes

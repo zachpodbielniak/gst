@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# gstctl-session.sh - run commands in a named gst and report their results
+#
+# Copyright (C) 2026 Zach Podbielniak
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Usage: gstctl-session.sh [-i NAME] [-T SECONDS] COMMAND...
+#   Starts `gst --control-name NAME` when no such instance runs, then runs
+#   each COMMAND in it, waiting for each to finish (needs OSC 133 shell
+#   integration). Stops at the first failure and prints its output.
+# Example: gstctl-session.sh -i build 'make clean all' 'make test'
+
+set -o errexit -o nounset -o pipefail
+
+usage () {
+	printf '%s\n' \
+		'Usage: gstctl-session.sh [-i NAME] [-T SECONDS] COMMAND...' \
+		'  -i NAME      instance name (default: session)' \
+		'  -T SECONDS   give up on a command after SECONDS (default: none)' \
+		'  -h, --help   this help;  --license  the license' \
+		'Example: gstctl-session.sh -i build "make clean all" "make test"'
+}
+
+name="session"
+timeout=""
+while [[ $# -gt 0 ]]
+do
+	case "${1}" in
+		-i) name="${2:?-i needs a name}"; shift 2 ;;
+		-T) timeout="${2:?-T needs seconds}"; shift 2 ;;
+		-h|--help) usage; exit 0 ;;
+		--license) echo 'AGPL-3.0-or-later'; exit 0 ;;
+		--) shift; break ;;
+		-*) usage >&2; exit 2 ;;
+		*) break ;;
+	esac
+done
+if [[ $# -lt 1 ]]
+then
+	usage >&2
+	exit 2
+fi
+
+ctl=(gstctl -i "${name}")
+if [[ -n "${timeout}" ]]
+then
+	ctl+=(-T "${timeout}")
+fi
+
+# 1. The instance: reuse it, or start one and wait for its socket.
+if ! gstctl -i "${name}" info >/dev/null 2>&1
+then
+	gst --control-name "${name}" >/dev/null 2>&1 &
+	for _ in $(seq 100)
+	do
+		gstctl -i "${name}" info >/dev/null 2>&1 && break
+		sleep 0.1
+	done
+fi
+if ! "${ctl[@]}" -j info | grep -q '"shell_integration":true'
+then
+	echo "gstctl-session: the shell in '${name}' sends no OSC 133 marks yet" >&2
+	exit 1
+fi
+
+# 2. Each command, waited for; the first failure stops the run.
+for command in "$@"
+do
+	echo "==> ${command}"
+	status=0
+	"${ctl[@]}" send "${command}" --enter --wait || status=$?
+	if [[ ${status} -ne 0 ]]
+	then
+		echo "==> failed (${status}); its output:" >&2
+		"${ctl[@]}" last-output 2>/dev/null | tail -n 40 >&2 || "${ctl[@]}" screen >&2
+		exit "${status}"
+	fi
+done
+echo "==> all done"

@@ -47,6 +47,7 @@
 #include "config/gst-config-compiler.h"
 #include "config/gst-keybind.h"
 #include "module/gst-module-manager.h"
+#include "control/gst-control-server.h"
 
 #ifdef GST_HAVE_WAYLAND
 #include "rendering/gst-cairo-font-cache.h"
@@ -85,6 +86,8 @@ static gboolean opt_line = FALSE;
 static gboolean opt_version = FALSE;
 static gboolean opt_license = FALSE;
 static gchar *opt_mcp_socket = NULL;
+static gchar *opt_control_name = NULL;
+static gboolean opt_no_control = FALSE;
 static gboolean opt_generate_yaml = FALSE;
 static gboolean opt_list_modules = FALSE;
 static gchar *opt_modules_csv = NULL;
@@ -155,6 +158,10 @@ static GOptionEntry entries[] = {
 #endif
 	{ "mcp-socket", 0, 0, G_OPTION_ARG_STRING, &opt_mcp_socket,
 	  "MCP socket name (creates gst-mcp-NAME.sock)", "NAME" },
+	{ "control-name", 0, 0, G_OPTION_ARG_STRING, &opt_control_name,
+	  "Instance name for gstctl -i NAME (overrides control.name)", "NAME" },
+	{ "no-control", 0, 0, G_OPTION_ARG_NONE, &opt_no_control,
+	  "Do not open the control socket (overrides control.enabled)", NULL },
 	{ "generate-yaml-config", 0, 0, G_OPTION_ARG_NONE, &opt_generate_yaml,
 	  "Print default YAML config to stdout", NULL },
 	{ "list-modules", 0, 0, G_OPTION_ARG_NONE, &opt_list_modules,
@@ -570,6 +577,7 @@ static GstTerminal *terminal = NULL;
 static GstSelection *selection = NULL;
 static GstPty *pty = NULL;
 static GstWindow *window = NULL;
+static GstControlServer *control_server = NULL;
 static GstRenderer *renderer = NULL;
 static GstBackendType backend = GST_BACKEND_X11;
 
@@ -1420,6 +1428,107 @@ on_child_exited(
 }
 
 /*
+ * run_action:
+ * @action: a bound action
+ * @user_data: unused
+ *
+ * Runs the core actions this binary owns: clipboard copy and paste,
+ * primary paste, zoom and the shell-integration command output. Called
+ * for key bindings and, as the module manager's action executor, for the
+ * control socket's action.run. The scroll actions belong to the
+ * scrollback module.
+ *
+ * Returns: %TRUE when @action was one of them
+ */
+static gboolean
+run_action(
+	GstAction action,
+	gpointer  user_data
+){
+	GstModuleManager *mgr;
+	GstConfig *config;
+
+	(void)user_data;
+	mgr = gst_module_manager_get_default();
+	config = gst_config_get_default();
+
+	switch (action) {
+	case GST_ACTION_COPY_COMMAND_OUTPUT:
+	case GST_ACTION_EXPORT_COMMAND_OUTPUT:
+		{
+			GstModule *module = gst_module_manager_get_module(mgr, "shell_integration");
+			gboolean handled = FALSE;
+			const gchar *signal_name = action == GST_ACTION_COPY_COMMAND_OUTPUT
+				? "copy-command-output" : "export-command-output";
+
+			if (module != NULL && gst_module_is_active(module) &&
+			    g_signal_lookup(signal_name, G_OBJECT_TYPE(module)) != 0) {
+				if (action == GST_ACTION_COPY_COMMAND_OUTPUT)
+					g_signal_emit_by_name(module, signal_name, &handled);
+				else
+					g_signal_emit_by_name(module, signal_name,
+						gst_config_get_editor(config), &handled);
+			} else {
+				g_printerr("gst: %s requires an active shell_integration module\n", signal_name);
+			}
+			if (!handled)
+				g_printerr("gst: %s did not produce command output\n", signal_name);
+			return handled;
+		}
+	case GST_ACTION_CLIPBOARD_COPY:
+		{
+			gchar *sel_text;
+
+			sel_text = gst_selection_get_text(selection);
+			if (sel_text != NULL) {
+				gst_window_set_selection(window, sel_text, FALSE);
+				gst_window_copy_to_clipboard(window);
+				g_free(sel_text);
+			}
+		}
+		return TRUE;
+	case GST_ACTION_CLIPBOARD_PASTE:
+		g_debug("keybind: clipboard paste requested");
+		gst_window_paste_clipboard(window);
+		return TRUE;
+	case GST_ACTION_PASTE_PRIMARY:
+		gst_window_paste_primary(window);
+		return TRUE;
+	case GST_ACTION_ZOOM_IN:
+	case GST_ACTION_ZOOM_OUT:
+	case GST_ACTION_ZOOM_RESET:
+		zoom(action);
+		return TRUE;
+	default:
+		return FALSE;
+	}
+}
+
+/*
+ * action_is_core:
+ *
+ * Whether run_action() owns @action; a key bound to one never reaches the
+ * shell, whether or not the action produced anything.
+ */
+static gboolean
+action_is_core(GstAction action)
+{
+	switch (action) {
+	case GST_ACTION_COPY_COMMAND_OUTPUT:
+	case GST_ACTION_EXPORT_COMMAND_OUTPUT:
+	case GST_ACTION_CLIPBOARD_COPY:
+	case GST_ACTION_CLIPBOARD_PASTE:
+	case GST_ACTION_PASTE_PRIMARY:
+	case GST_ACTION_ZOOM_IN:
+	case GST_ACTION_ZOOM_OUT:
+	case GST_ACTION_ZOOM_RESET:
+		return TRUE;
+	default:
+		return FALSE;
+	}
+}
+
+/*
  * Window key-press: let modules intercept, check shortcuts, then forward to PTY.
  */
 static void
@@ -1468,55 +1577,9 @@ handle_key_press(
 	action = gst_keybind_lookup_event(gst_config_get_keybinds(config),
 		keysym, base_keysym, state);
 
-	switch (action) {
-	case GST_ACTION_COPY_COMMAND_OUTPUT:
-	case GST_ACTION_EXPORT_COMMAND_OUTPUT:
-		{
-			GstModule *module = gst_module_manager_get_module(mgr, "shell_integration");
-			gboolean handled = FALSE;
-			const gchar *signal_name = action == GST_ACTION_COPY_COMMAND_OUTPUT
-				? "copy-command-output" : "export-command-output";
-
-			if (module != NULL && gst_module_is_active(module) &&
-			    g_signal_lookup(signal_name, G_OBJECT_TYPE(module)) != 0) {
-				if (action == GST_ACTION_COPY_COMMAND_OUTPUT)
-					g_signal_emit_by_name(module, signal_name, &handled);
-				else
-					g_signal_emit_by_name(module, signal_name,
-						gst_config_get_editor(config), &handled);
-			} else {
-				g_printerr("gst: %s requires an active shell_integration module\n", signal_name);
-			}
-			if (!handled)
-				g_printerr("gst: %s did not produce command output\n", signal_name);
-		}
+	if (action_is_core(action)) {
+		run_action(action, NULL);
 		return;
-	case GST_ACTION_CLIPBOARD_COPY:
-		{
-			gchar *sel_text;
-
-			sel_text = gst_selection_get_text(selection);
-			if (sel_text != NULL) {
-				gst_window_set_selection(window, sel_text, FALSE);
-				gst_window_copy_to_clipboard(window);
-				g_free(sel_text);
-			}
-		}
-		return;
-	case GST_ACTION_CLIPBOARD_PASTE:
-		g_debug("keybind: clipboard paste requested");
-		gst_window_paste_clipboard(window);
-		return;
-	case GST_ACTION_PASTE_PRIMARY:
-		gst_window_paste_primary(window);
-		return;
-	case GST_ACTION_ZOOM_IN:
-	case GST_ACTION_ZOOM_OUT:
-	case GST_ACTION_ZOOM_RESET:
-		zoom(action);
-		return;
-	default:
-		break;
 	}
 
 	if (input_stopped || gst_terminal_has_mode(terminal, GST_MODE_KBDLOCK))
@@ -2974,7 +3037,33 @@ skip_c_config:
 
 		g_signal_connect(mod_mgr, "local-input-changed",
 			G_CALLBACK(on_local_input_changed), NULL);
+		gst_module_manager_set_action_executor(mod_mgr, run_action, NULL, NULL);
 		gst_module_manager_activate_all(mod_mgr);
+	}
+
+	/*
+	 * Step 7b: The control socket (gstctl), after the modules so their
+	 * methods register. A failure leaves gst running without one.
+	 */
+	{
+		GstConfig *ctl_config;
+		const gchar *ctl_name;
+
+		ctl_config = gst_config_get_default();
+		if (!opt_no_control && gst_config_get_control_enabled(ctl_config)) {
+			g_autoptr(GError) ctl_error = NULL;
+
+			control_server = gst_control_server_new();
+			ctl_name = (opt_control_name != NULL) ? opt_control_name
+				: gst_config_get_control_name(ctl_config);
+			if (ctl_name != NULL && !gst_control_server_set_name(control_server, ctl_name))
+				g_warning("gst: invalid control name '%s' (letters, digits, '-', '_', '.')",
+					ctl_name);
+			if (!gst_control_server_start(control_server, NULL, &ctl_error)) {
+				g_warning("gst: no control socket: %s", ctl_error->message);
+				g_clear_object(&control_server);
+			}
+		}
 	}
 
 #ifdef GST_HAVE_WAYLAND
@@ -3002,7 +3091,11 @@ skip_c_config:
 	main_loop = g_main_loop_new(NULL, FALSE);
 	g_main_loop_run(main_loop);
 
-	/* Cleanup */
+	/* Cleanup: the control socket first, while every object is alive. */
+	if (control_server != NULL) {
+		gst_control_server_stop(control_server);
+		g_clear_object(&control_server);
+	}
 	input_stopped = TRUE;
 	sync_text_input();
 	g_clear_pointer(&forwarded_keys, g_hash_table_unref);
@@ -3051,6 +3144,7 @@ skip_c_config:
 	g_free(opt_windowid);
 	g_free(opt_execute);
 	g_free(opt_modules_csv);
+	g_free(opt_control_name);
 
 	return EXIT_SUCCESS;
 }

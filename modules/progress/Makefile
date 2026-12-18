@@ -12,7 +12,7 @@ LDFLAGS ?= -shared
 all: $(OUTDIR)/$(MODULE_NAME).so
 
 $(OUTDIR)/$(MODULE_NAME).so: $(MODULE_SRC)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ -L$(LIBDIR) -lgst $(shell pkg-config --libs glib-2.0 gobject-2.0 gmodule-2.0)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ -L$(LIBDIR) -lgst $(shell pkg-config --libs glib-2.0 gobject-2.0 gmodule-2.0 gio-2.0 json-glib-1.0)
 
 clean:
 	rm -f $(OUTDIR)/$(MODULE_NAME).so

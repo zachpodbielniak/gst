@@ -17,6 +17,7 @@
 
 #include "../../src/core/gst-terminal.h"
 #include "../../src/module/gst-module-manager.h"
+#include "../../src/control/gst-control-provider.h"
 
 struct _GstProgressModule
 {
@@ -34,11 +35,15 @@ struct _GstProgressModule
 
 static void
 gst_progress_module_escape_init(GstEscapeHandlerInterface *iface);
+static void
+gst_progress_module_control_init(GstControlProviderInterface *iface);
 
 G_DEFINE_TYPE_WITH_CODE(GstProgressModule, gst_progress_module,
 	GST_TYPE_MODULE,
 	G_IMPLEMENT_INTERFACE(GST_TYPE_ESCAPE_HANDLER,
-		gst_progress_module_escape_init))
+		gst_progress_module_escape_init)
+	G_IMPLEMENT_INTERFACE(GST_TYPE_CONTROL_PROVIDER,
+		gst_progress_module_control_init))
 
 /*
  * format_title:
@@ -462,6 +467,75 @@ gst_progress_module_init(GstProgressModule *self)
 	 * would run first and consume OSC 9. A lower priority runs first.
 	 */
 	gst_module_set_priority(GST_MODULE(self), -1);
+}
+
+/* ===== Control method: progress.get ===== */
+
+/*
+ * state_name:
+ *
+ * The ConEmu OSC 9;4 states: 0 none, 1 normal, 2 error, 3 indeterminate,
+ * 4 paused.
+ */
+static const gchar *
+state_name(gint state)
+{
+	switch (state) {
+	case 1:
+		return "normal";
+	case 2:
+		return "error";
+	case 3:
+		return "indeterminate";
+	case 4:
+		return "paused";
+	default:
+		return "none";
+	}
+}
+
+static void
+m_progress_get(
+	GstControlServer     *server,
+	GstControlInvocation *inv,
+	gpointer              data
+){
+	g_autoptr(JsonBuilder) b = NULL;
+	GstProgressModule *self;
+
+	(void)server;
+	self = GST_PROGRESS_MODULE(data);
+	b = json_builder_new();
+	json_builder_begin_object(b);
+	json_builder_set_member_name(b, "active");
+	json_builder_add_boolean_value(b, self->active);
+	json_builder_set_member_name(b, "state");
+	json_builder_add_int_value(b, self->active ? self->state : 0);
+	json_builder_set_member_name(b, "name");
+	json_builder_add_string_value(b, state_name(self->active ? self->state : 0));
+	json_builder_set_member_name(b, "value");
+	if (self->active && self->have_value)
+		json_builder_add_int_value(b, self->value);
+	else
+		json_builder_add_null_value(b);
+	json_builder_end_object(b);
+	gst_control_invocation_return_value(inv, json_builder_get_root(b));
+}
+
+static void
+gst_progress_module_register_methods(
+	GstControlProvider *provider,
+	GstControlServer   *server
+){
+	gst_control_server_add_method(server, "progress.get",
+		"The OSC 9;4 progress: active, state (0-4), name, value (0-100 or null)", "{}",
+		m_progress_get, provider, NULL);
+}
+
+static void
+gst_progress_module_control_init(GstControlProviderInterface *iface)
+{
+	iface->register_methods = gst_progress_module_register_methods;
 }
 
 G_MODULE_EXPORT GType

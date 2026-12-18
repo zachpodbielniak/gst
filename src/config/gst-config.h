@@ -122,6 +122,10 @@ struct _GstConfig
 
 	/* Appended to preserve field offsets used by compiled C configurations. */
 	gchar *editor;
+
+	/* Control socket (since 0.5.0), appended for the same reason. */
+	gboolean control_enabled;
+	gchar *control_name;
 };
 
 GType
@@ -954,6 +958,71 @@ gst_config_get_editor(GstConfig *self);
  */
 void
 gst_config_set_editor(GstConfig *self, const gchar *editor);
+
+/**
+ * gst_config_get_control_enabled:
+ * @self: A #GstConfig
+ *
+ * Whether the gst binary opens a control socket (`control.enabled`,
+ * default %TRUE). See docs/control.org.
+ *
+ * Returns: %TRUE when the control socket is enabled
+ */
+gboolean
+gst_config_get_control_enabled(GstConfig *self);
+
+/**
+ * gst_config_set_control_enabled:
+ * @self: A #GstConfig
+ * @enabled: whether to open a control socket
+ *
+ * Sets `control.enabled`.
+ */
+void
+gst_config_set_control_enabled(
+	GstConfig *self,
+	gboolean   enabled
+);
+
+/**
+ * gst_config_get_control_name:
+ * @self: A #GstConfig
+ *
+ * The instance name (`control.name`) gstctl addresses this terminal by,
+ * or %NULL for none.
+ *
+ * Returns: (transfer none) (nullable): the instance name
+ */
+const gchar *
+gst_config_get_control_name(GstConfig *self);
+
+/**
+ * gst_config_set_control_name:
+ * @self: A #GstConfig
+ * @name: (nullable): the instance name, or %NULL for none
+ *
+ * Sets `control.name`. The control server validates the name (letters,
+ * digits, '-', '_' and '.') when it starts.
+ */
+void
+gst_config_set_control_name(
+	GstConfig   *self,
+	const gchar *name
+);
+
+/**
+ * gst_config_to_yaml_node:
+ * @self: A #GstConfig
+ *
+ * Builds the YAML document gst_config_save_to_file() writes, as a node
+ * tree: every section, every module's options and the bindings. The
+ * control socket's config.get reads keys from it.
+ *
+ * Returns: (transfer full) (nullable): the root mapping node; free it
+ *   with yaml_node_unref()
+ */
+gpointer
+gst_config_to_yaml_node(GstConfig *self);
 
 G_END_DECLS
 

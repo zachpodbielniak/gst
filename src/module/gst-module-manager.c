@@ -72,6 +72,11 @@ struct _GstModuleManager
 	gpointer     renderer;         /* weak ref to GstRenderer */
 	gpointer     color_scheme;     /* weak ref to GstColorScheme */
 	gint         backend_type;     /* GstBackendType value */
+
+	/* The host's executor for core actions (action.run). */
+	GstActionExecutor  action_executor;
+	gpointer           action_executor_data;
+	GDestroyNotify     action_executor_destroy;
 };
 
 G_DEFINE_TYPE(GstModuleManager, gst_module_manager, G_TYPE_OBJECT)
@@ -291,6 +296,11 @@ gst_module_manager_dispose(GObject *object)
 static void
 gst_module_manager_finalize(GObject *object)
 {
+	GstModuleManager *self;
+
+	self = GST_MODULE_MANAGER(object);
+	if (self->action_executor_destroy != NULL)
+		self->action_executor_destroy(self->action_executor_data);
 	G_OBJECT_CLASS(gst_module_manager_parent_class)->finalize(object);
 }
 
@@ -1674,5 +1684,73 @@ gst_module_manager_deactivate_all(GstModuleManager *self)
 	while (g_hash_table_iter_next(&iter, NULL, &value))
 	{
 		gst_module_deactivate(GST_MODULE(value));
+	}
+}
+
+/**
+ * gst_module_manager_set_action_executor:
+ * @self: a module manager
+ * @executor: (scope notified) (nullable): the host's executor
+ * @user_data: (closure executor): data for @executor
+ * @destroy: (destroy user_data) (nullable): frees @user_data
+ *
+ * Installs the host's action executor, replacing (and freeing) any
+ * earlier one.
+ */
+void
+gst_module_manager_set_action_executor(
+	GstModuleManager  *self,
+	GstActionExecutor  executor,
+	gpointer           user_data,
+	GDestroyNotify     destroy
+){
+	g_return_if_fail(GST_IS_MODULE_MANAGER(self));
+
+	if (self->action_executor_destroy != NULL)
+		self->action_executor_destroy(self->action_executor_data);
+	self->action_executor = executor;
+	self->action_executor_data = user_data;
+	self->action_executor_destroy = destroy;
+}
+
+/**
+ * gst_module_manager_execute_action:
+ * @self: a module manager
+ * @action: the action
+ *
+ * Runs @action as its key binding would.
+ *
+ * Returns: %TRUE when something ran it
+ */
+gboolean
+gst_module_manager_execute_action(
+	GstModuleManager *self,
+	GstAction         action
+){
+	GstModule *module;
+	gboolean handled;
+
+	g_return_val_if_fail(GST_IS_MODULE_MANAGER(self), FALSE);
+
+	switch (action) {
+	case GST_ACTION_NONE:
+		return FALSE;
+	case GST_ACTION_SCROLL_UP:
+	case GST_ACTION_SCROLL_DOWN:
+	case GST_ACTION_SCROLL_TOP:
+	case GST_ACTION_SCROLL_BOTTOM:
+	case GST_ACTION_SCROLL_UP_FAST:
+	case GST_ACTION_SCROLL_DOWN_FAST:
+		/* The scrollback module owns the history view. */
+		module = gst_module_manager_get_module(self, "scrollback");
+		handled = FALSE;
+		if (module != NULL && gst_module_is_active(module) &&
+		    g_signal_lookup("run-action", G_OBJECT_TYPE(module)) != 0)
+			g_signal_emit_by_name(module, "run-action", (gint)action, &handled);
+		return handled;
+	default:
+		if (self->action_executor == NULL)
+			return FALSE;
+		return self->action_executor(action, self->action_executor_data);
 	}
 }

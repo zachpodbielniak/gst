@@ -1,0 +1,270 @@
+#+TITLE: GST Control Socket
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:CUSTOM_ID: overview
+:END:
+
+Every gst (since 0.5.0) opens a /control socket/: newline-delimited JSON-RPC 2.0 over a Unix socket in the process's private runtime directory. =gstctl= ([[file:gstctl.org][gstctl.org]]) is its command-line client; scripts, editors and agents can speak the protocol directly. The socket is part of libgst, built into every gst and on by default. It does not depend on =MCP=1= or the =mcp= module.
+
+| Piece                 | Where                                   | Role                                                         |
+|-----------------------+-----------------------------------------+--------------------------------------------------------------|
+| =GstControlServer=    | =src/control/gst-control-server.{c,h}=  | The listener, the JSON-RPC framing, the method registry, events, command waits |
+| core methods          | =src/control/gst-control-methods.c=     | =instance.info=, =term.*=, =process.*=, =command.*=, =window.*=, =action.run=, =config.*=, =modules.*= |
+| =GstControlProvider=  | =src/control/gst-control-provider.h=    | The module hook for extra methods                            |
+| =GstControlClient=    | =src/control/gst-control-client.{c,h}=  | Instance discovery and a client (sync, async, events)        |
+| introspection helpers | =src/util/gst-introspect.{c,h}=         | Screen, cursor, cells, URLs, processes, PNG screenshots as JSON; shared with the mcp module |
+| runtime directory     | =src/util/gst-runtime-dir.{c,h}=        | =$XDG_RUNTIME_DIR/gst/<pid>-XXXXXX=, its lock and the sweep    |
+| =gstctl=              | =tools/gstctl/gstctl.c=                 | The thin command-line client                                 |
+
+The control headers are not part of =<gst.h>= (they use json-glib, which a crispy-compiled C config does not have); include =<gst/control/gst-control.h>=. =pkg-config gst= requires =json-glib-1.0=.
+
+* Where the socket lives
+:PROPERTIES:
+:CUSTOM_ID: where
+:END:
+
+- The socket is =$XDG_RUNTIME_DIR/gst/<pid>-XXXXXX/control.sock=. The directory is created by =gst_runtime_dir_get()= (mode 0700) and holds a =lock= file the process keeps =flock()=-ed for its whole life; it is removed at exit together with everything in it. The socket itself is mode 0600.
+- Only the process that created the directory removes it at exit: a forked child that calls =exit()= cannot take its parent's socket away.
+- Leftovers of processes that crashed are swept by the next gst: a directory whose lock nobody holds (or a lock-less one older than a minute) is removed; names that are not =<pid>-XXXXXX= are never touched.
+- A connection whose peer runs as another user (=SO_PEERCRED= through =g_socket_get_credentials()=) is closed at once with a warning.
+- An instance counts as running when its directory's =lock= is held (=gst_runtime_dir_is_live()=) and the directory has a =control.sock=.
+- With =control.name: NAME= (or =--control-name NAME=) the server keeps a symlink =$XDG_RUNTIME_DIR/gst/NAME.sock= to its socket, so =gstctl -i NAME= works. A stale link (its target's directory is dead) is replaced; a name a live instance holds is not taken (a warning says so). The link is removed when the server stops.
+
+* Configuration
+:PROPERTIES:
+:CUSTOM_ID: configuration
+:END:
+
+#+begin_src yaml
+control:
+  enabled: true      # default; false: no socket (same as --no-control)
+  # name: work       # an instance name: letters, digits, '-', '_', '.'
+#+end_src
+
+In a C config: =gst_config_set_control_enabled(config, TRUE)= and =gst_config_set_control_name(config, "work")= (the =control_enabled= and =control_name= fields of =GstConfig=, appended after =editor= so older compiled configs keep their offsets). On the command line =--control-name NAME= overrides =control.name= and =--no-control= overrides =control.enabled=. The =gst= binary starts the server after the modules are activated (so their methods register) and stops it first at shutdown, while every object is still alive. A socket that cannot be created is a warning, not a fatal error: gst runs without one. =config.get= reports both keys (=control.enabled=, =control.name=; an unnamed instance answers =null=).
+
+* Wire format
+:PROPERTIES:
+:CUSTOM_ID: wire-format
+:END:
+
+One JSON value per line in both directions (UTF-8, =\n=-terminated; request lines up to 16 MiB, a longer one closes the connection). A request is a JSON-RPC 2.0 object; a batch is an array of them, answered by one array.
+
+#+begin_example
+→ {"jsonrpc":"2.0","id":1,"method":"term.send","params":{"text":"make","enter":true,"wait":true}}
+← {"jsonrpc":"2.0","id":1,"result":{"shell_integration":true,"running":false,"finished":4,"last_exit":0,...}}
+→ {"jsonrpc":"2.0","id":2,"method":"no.such"}
+← {"jsonrpc":"2.0","id":2,"error":{"code":-32601,"message":"unknown method 'no.such' (methods.list gives them)"}}
+#+end_example
+
+- =params= must be an object (named parameters) or absent; anything else is -32602.
+- A request without =id= is a notification: it runs, and nothing is answered (not even an error).
+- Answers may arrive out of order (=command.wait= and =term.send= with =wait= answer when a command finishes); match them by =id=.
+- A batch answers with one array holding the answers of its calls (notifications left out); a batch of only notifications answers nothing; an empty batch is -32600.
+- A connection that stops reading while more than 64 MiB of answers and events wait for it is closed (a paused =gstctl watch output | less= cannot grow gst's memory without bound).
+- Known limit: a request line is checked against the 16 MiB limit only once it has been read whole.
+- Parameters are lenient where it helps a shell: an integer may come as a JSON number or a string of digits, a boolean as =true=/=false=, =1=/=0=, =on=/=off= or =yes=/=no=.
+
+** Errors
+:PROPERTIES:
+:CUSTOM_ID: errors
+:END:
+
+| Code   | =GstControlError=      | Meaning                                                       |
+|--------+------------------------+---------------------------------------------------------------|
+| -32700 | =PARSE=                | The line is not JSON                                          |
+| -32600 | =INVALID_REQUEST=      | Not a request object (no string =method=), an empty batch     |
+| -32601 | =METHOD_NOT_FOUND=     | No such method (also: a provider's module is off)             |
+| -32602 | =INVALID_PARAMS=       | A parameter is missing, has the wrong type or is out of range |
+| -32000 | =FAILED=               | The method failed (the message says why)                      |
+| -32001 | =NOT_FOUND=            | No terminal, shell, module, config key or action              |
+| -32002 | =UNSUPPORTED=          | Needs something not there: a window, shell integration (OSC 133), a backend that can capture |
+| -32003 | =PERMISSION_DENIED=    | Refused                                                       |
+| -32004 | =TIMEOUT=              | A wait ran out (server side), or no reply in time (client side) |
+| -32005 | =CLOSED=               | The server stopped while the call waited, or the connection closed (client side) |
+
+A handler may also answer with a =G_IO_ERROR=: =NOT_FOUND=, =NOT_SUPPORTED=, =PERMISSION_DENIED= and =INVALID_ARGUMENT= map to -32001, -32002, -32003 and -32602 (=gst_control_error_to_code()=); the client maps codes back (=gst_control_error_from_code()=).
+
+* Methods
+:PROPERTIES:
+:CUSTOM_ID: methods
+:END:
+
+The methods act on the objects the default =GstModuleManager= knows: the terminal, the PTY, the window, the renderer, and on the default =GstConfig=. =methods.list= returns every method with its description, parameters and provider, so this table is also available at runtime (=gstctl methods=).
+
+** Core
+:PROPERTIES:
+:CUSTOM_ID: core-methods
+:END:
+
+| Method               | Params                                                           | Result / effect |
+|----------------------+------------------------------------------------------------------+-----------------|
+| =methods.list=       | —                                                                | =[{name, description, params, provider}]= (provider: module name or null) |
+| =events.subscribe=   | =topics?: [string]= (default: every core topic)                  | ={subscribed, topics, all}=; the connection receives events |
+| =events.unsubscribe= | —                                                                | stops the events |
+| =instance.info=      | —                                                                | ={pid, version, backend, name, socket, cols, rows, title, cwd, shell_pid, shell_integration, clients, focused_at, now}= |
+| =term.send=          | =text=, =enter?=, =paste?=, =wait?=, =timeout?: ms=              | ={bytes}=: =text= written to the shell as if typed; =enter= appends Return; =paste= brackets it (=ESC [200~ … ESC [201~=) when the program enabled bracketed paste. With =wait= the call answers with the =command.state= object once the next command finishes (see /Waiting for commands/); without OSC 133 seen yet, -32002 and nothing is written |
+| =term.keys=          | =keys=: a string of space-separated keys, or an array            | ={keys}=: each key encoded for the program as a key press (see /Keys/); a bad key is -32602 before anything is sent |
+| =term.screen=        | =attributes?=                                                    | ={rows, cols, lines}=; lines are strings, or with =attributes= objects ={text, cells: [{char, fg, bg, bold, italic, underline, reverse}]}= |
+| =term.text=          | =trim?= (default true)                                           | the visible screen as one string, one line per row (trailing blanks and empty rows trimmed) |
+| =term.cursor=        | —                                                                | ={row, col, character, visible, shape}= |
+| =term.cell=          | =row=, =col=                                                     | ={row, col, character, codepoint, fg, bg, bold, italic, underline, reverse, struck, invisible, wide}=; outside the screen -32602 |
+| =term.title=         | =title?=                                                         | the title; with =title= sets it first, as OSC 2 would (the window follows) |
+| =term.cwd=           | —                                                                | ={cwd, source}=: the last OSC 7 directory (=source: "osc7"=), else the foreground process's =/proc/PID/cwd= (="proc"=); neither: -32001 |
+| =term.resize=        | =cols?=, =rows?=                                                 | ={cols, rows, requested}=: asks the window for that many cells (the terminal follows its configure); without a window the terminal and the PTY are resized directly. At most 1000×1000 |
+| =process.foreground= | —                                                                | ={pid, command, cmdline}= of the PTY's foreground process group (=/proc= where it exists) |
+| =process.idle=       | —                                                                | ={idle, shell_pid, foreground_pid}=: idle when the shell itself is in the foreground |
+| =pty.info=           | —                                                                | ={cols, rows, child_pid, running, slave}= |
+| =command.state=      | —                                                                | ={shell_integration, running, finished, last_exit, running_ms, finished_ago_ms}= |
+| =command.wait=       | =timeout?: ms= (0: none), =if_running?=                          | the =command.state= object once the next command finishes; with =if_running= an idle shell answers at once. No OSC 133 seen: -32002; timeout: -32004; the shell exits: -32000; the server stops: -32005 |
+| =window.info=        | —                                                                | ={backend, width, height, title, visible}=; no window: -32002 |
+| =window.screenshot=  | =path?=, =inline?=                                               | ={path, bytes, width, height, png_base64?}=: a PNG of the window written 0600 to =path= (relative to gst's working directory; =gstctl= sends absolute paths) and/or returned base64 with =inline: true=. One of the two is required. A backend that cannot capture: -32002 |
+| =window.urls=        | =pattern?: regex=                                                | ={urls: [{url, row, start_col, end_col}], count}= on the visible screen (cells; =end_col= exclusive). Default pattern: the urlclick module's |
+| =actions.list=       | —                                                                | every bindable action name (=zoom_in=, =clipboard_paste=, =scroll_top=, =copy-command-output=, …) |
+| =action.run=         | =name=                                                           | ={action, performed}=: exactly as its key binding would (=gst_module_manager_execute_action()=). ='-'= and ='_'= are interchangeable. Unknown: -32001 |
+| =zoom=               | =op: in/out/reset=                                               | like =action.run= with =zoom_in=, =zoom_out=, =zoom_reset= |
+| =clipboard.set=      | =text=, =primary?=                                               | ={selection, bytes}=: owns the CLIPBOARD (or PRIMARY) selection with =text=; no window: -32002 |
+| =config.get=         | =key?=                                                           | the configuration as gst would save it (every section, every module's options, the bindings) as JSON; =key= is a dotted path (=terminal.shell=, =modules.scrollback.lines=, =control.name=). Unknown: -32001 |
+| =config.set=         | =key=, =value=                                                   | ={key, value}= for the keys that change at runtime: =window.title= (a string; through the terminal title) and =window.opacity= (0.0–1.0). Others: -32001 |
+| =modules.list=       | —                                                                | =[{name, description, active, priority}]=, by name |
+| =modules.toggle=     | =name=, =enabled?= (none: flip)                                  | the module; the providers are refreshed afterwards, so its methods follow its state |
+
+** Provider methods
+:PROPERTIES:
+:CUSTOM_ID: provider-methods
+:END:
+
+These exist while their module is active (absent: -32601).
+
+| Method              | Module              | Params                                         | Result |
+|---------------------+---------------------+------------------------------------------------+--------|
+| =scrollback.read=   | =scrollback=        | =offset?= (0 = newest), =count?= (100, max 1000) | ={total_lines, offset, count, lines}=, newest first, trailing blanks trimmed |
+| =scrollback.search= | =scrollback=        | =pattern=, =limit?= (50, max 500), =ignore_case?= (true) | ={pattern, total_lines, matches: [{line_index, text, match_start, match_end}], match_count}= |
+| =scrollback.scroll= | =scrollback=        | =to?: top/bottom=, =lines?: int= (+older, -newer) | ={offset, total_lines}=: where the history view is now |
+| =shell.prompts=     | =shell_integration= | =limit?= (50)                                  | ={count, prompts: [{index, row, command, finished, exit}]}=, oldest first; =row= is negative in history |
+| =shell.last_output= | =shell_integration= | —                                              | ={text, lines}=: the last finished command's output, as =copy-command-output= copies it (whatever prompt the user navigated to) |
+| =progress.get=      | =progress=          | —                                              | ={active, state, name, value}=: the OSC 9;4 progress (state 0–4: none, normal, error, indeterminate, paused; value 0–100 or null) |
+
+** Keys
+:PROPERTIES:
+:CUSTOM_ID: keys
+:END:
+
+A key is =[MODIFIERS]KEY=:
+
+- Modifiers in emacs style (=C-=, =M-= or =A-= for Alt, =S-=, =s-= for Super: =C-M-x=) or with =+= (=Ctrl+Shift+t=, =Alt+Left=).
+- The key is one character (=a=, =/=, =é=), an X keysym name (=Return=, =Up=, =F5=, =BackSpace=, =Prior=) or an alias (=Enter=, =Esc=, =Space=, =Tab=, =PageUp=, =PageDown=, =Del=, =Ins=, …; names are case-insensitive).
+
+Each key is encoded for the program in the terminal the way a key press is: the terminal's keyboard protocol first (kitty, modifyOtherKeys), then its key table (application cursor and keypad modes), then the text — a control character with Ctrl (=C-c= is 0x03, =C-SPC= NUL), ESC-prefixed with Alt. gst's own key bindings and modules do not see these keys: run gst's actions with =action.run=.
+
+** Waiting for commands
+:PROPERTIES:
+:CUSTOM_ID: waiting
+:END:
+
+The server follows OSC 133 itself (=A= prompt, =C= output start, =D[;STATUS]= done), whatever modules are loaded, and counts finished commands. =command.wait= and =term.send= with =wait= register a waiter with that count /before/ anything is written, so even a command that finishes immediately ends the wait. A =D= without a =C= (an empty command line) also ends a wait. The answer is the =command.state= object: =last_exit= is the =D= status (null when the shell sent none).
+
+A shell needs OSC 133 marks for this (most shell-integration scripts send them; the =shell_integration= module draws them). Until the server has seen one, both refuse with -32002, so a script fails fast instead of hanging.
+
+* Events
+:PROPERTIES:
+:CUSTOM_ID: events
+:END:
+
+=events.subscribe= turns on the event stream for that connection; the connection can still call methods. Each event is a notification line:
+
+#+begin_example
+{"jsonrpc":"2.0","method":"event","params":{"topic":"command","event":"command.finished","time":123456789,"data":{"exit":0,"duration_ms":1834}}}
+#+end_example
+
+=time= is =g_get_monotonic_time()=. Core topics:
+
+| Topic      | Events                                             | =data=                                  |
+|------------+----------------------------------------------------+-----------------------------------------|
+| =title=    | =title=                                            | =title=                                 |
+| =cwd=      | =cwd=                                              | =cwd= (from OSC 7, local hosts only)    |
+| =bell=     | =bell=                                             | null                                    |
+| =focus=    | =focus.in=, =focus.out=                            | =focused=                               |
+| =resize=   | =resize=                                           | =cols, rows=                            |
+| =child=    | =child.exited=                                     | =status= (the shell is gone; gst quits) |
+| =command=  | =command.prompt=, =command.started=, =command.finished= | =exit, duration_ms= for =finished= (OSC 133) |
+| =progress= | =progress=                                         | =state, value= (OSC 9;4)                |
+| =notify=   | =notify=                                           | =title, body= (OSC 9 and OSC 777;notify) |
+| =output=   | =output=                                           | =data= (base64), =bytes=: everything the shell writes |
+
+=output= is high volume and is only sent to a connection that names it (=topics: ["output"]=); a subscription without topics gets every other topic, including those modules emit with =gst_control_server_emit_event()=.
+
+* Providers: methods from modules
+:PROPERTIES:
+:CUSTOM_ID: providers
+:END:
+
+A module adds methods by implementing =GstControlProvider=:
+
+#+begin_src c
+static void
+my_register(
+	GstControlProvider *provider,
+	GstControlServer   *server
+){
+	gst_control_server_add_method(server, "mymod.status", "My module's state", "{}",
+		my_status, provider, NULL);
+}
+
+static void
+my_control_init(GstControlProviderInterface *iface)
+{
+	iface->register_methods = my_register;
+}
+
+G_DEFINE_TYPE_WITH_CODE(MyModule, my_module, GST_TYPE_MODULE,
+	G_IMPLEMENT_INTERFACE(GST_TYPE_CONTROL_PROVIDER, my_control_init))
+#+end_src
+
+The server asks every active provider at start, after =modules.toggle=, and on =gst_control_server_refresh_providers()=; each refresh first removes every provider's methods, so a deactivated module's methods disappear. =methods.list= names the providing module. Name methods =<module>.<verb>=. A handler answers through its =GstControlInvocation= exactly once — =gst_control_invocation_return_value()= or =..._return_error()= — now or later (the server keeps the invocation alive until then; a second answer is refused with a critical). Link the module with =json-glib-1.0=. The =scrollback=, =shell_integration= and =progress= modules are the worked examples.
+
+Action-style operations a module owns can also be reached through =action.run=: the scroll actions go to the scrollback module's =run-action= signal (=gst_module_manager_execute_action()=), every other action to the host's executor (=gst_module_manager_set_action_executor()=; the =gst= binary installs the one its key bindings use).
+
+* Client API
+:PROPERTIES:
+:CUSTOM_ID: client-api
+:END:
+
+#+begin_src c
+g_autoptr(GPtrArray) list = gst_control_list_instances(NULL);   /* GstControlInstance */
+g_autoptr(GstControlClient) client = gst_control_client_new();
+g_autoptr(JsonNode) text = NULL;
+g_autoptr(GError) error = NULL;
+
+gst_control_client_connect(client,
+	gst_control_instance_get_socket_path(g_ptr_array_index(list, 0)), &error);
+text = gst_control_client_call(client, "term.text", NULL, &error);
+#+end_src
+
+- =gst_control_client_call()= blocks up to the timeout (=gst_control_client_set_timeout()=, 30 s default, 0 forever); =gst_control_client_call_async()= runs it in a worker thread for hosts that must not block their main loop.
+- =gst_control_client_subscribe()= then =gst_control_client_read_event()= read the event stream (=read_event= with 0 waits forever); events that arrive during a call are queued, not lost.
+- =gst_control_find_instance(NULL, "work", &error)= resolves a pid, a name or a directory id.
+
+* Embedding
+:PROPERTIES:
+:CUSTOM_ID: embedding
+:END:
+
+The library never opens a socket by itself. An embedder that wants one hands its objects to the default module manager (=gst_module_manager_set_terminal()=, =_set_pty()=, =_set_window()=, =_set_renderer()=), creates =gst_control_server_new()=, optionally =gst_control_server_set_name()=, and calls =gst_control_server_start(server, NULL, &error)= after its modules are active; =gst_control_server_stop()= (or the last unref) removes the socket. =action.run= needs the host's executor (=gst_module_manager_set_action_executor()=). =gst_control_server_dispatch()= runs a request line in-process, without a socket (events cannot be subscribed that way).
+
+* Security
+:PROPERTIES:
+:CUSTOM_ID: security
+:END:
+
+- Same-user only: 0700 directory, 0600 socket, peer-credential check.
+- Anything that can connect can type into your shell (=term.send=, =term.keys=), read the screen and the history, and run actions. That is the same trust as the user's own shell; do not expose the socket (no forwarding over SSH without thought). =control.enabled: false= or =--no-control= removes it entirely.
+
+* Relation to MCP
+:PROPERTIES:
+:CUSTOM_ID: mcp
+:END:
+
+The =mcp= module ([[file:modules/mcp.org][modules/mcp.org]]) is an MCP server for AI clients, opt-in per tool and only in =MCP=1= builds. The control socket is the always-available scripting interface with the same reach; both answer from the same helpers (=src/util/gst-introspect.h= and the scrollback module's =gst_scrollback_module_read_json()= / =_search_json()=), so the screen, cursor, cell, URL, process and history answers are the same JSON. An agent with a shell can use =gstctl= without MCP.

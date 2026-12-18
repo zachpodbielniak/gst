@@ -508,3 +508,9 @@ The module accesses terminal state through the =GstModuleManager= singleton. Too
 - *Scrollback*: =read_scrollback= and =search_scrollback= require the scrollback module to be loaded and active. If scrollback is not available, these tools return an error.
 - *URL detection*: Implemented independently (no dependency on the urlclick module).
 - *Process tools*: Use the =/proc= filesystem (Linux-specific).
+
+** Relation to the Control Socket
+:PROPERTIES:
+:CUSTOM_ID: relation-to-the-control-socket
+:END:
+Every gst also has an always-on [[file:../control.org][control socket]] driven by [[file:../gstctl.org][gstctl]]. It needs no build flag, reaches everything these tools do (and adds command waits, events and keys encoded with the terminal's modes). The screen, cursor, cell, URL, process and history tools answer through the same helpers as the control methods (=src/util/gst-introspect.h=, =gst_scrollback_module_read_json()= / =_search_json()=), so their JSON is the same. Prefer =gstctl= when the agent has a shell; use this module when the client only speaks MCP.

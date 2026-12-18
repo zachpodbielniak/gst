@@ -28,6 +28,7 @@
 #include "../../src/config/gst-config.h"
 #include "../../src/core/gst-terminal.h"
 #include "../../src/rendering/gst-render-context.h"
+#include "../../src/control/gst-control-provider.h"
 
 /* keysym values and modifier masks */
 #include <X11/keysym.h>
@@ -120,6 +121,8 @@ static void
 gst_shellint_module_input_handler_init(GstInputHandlerInterface *iface);
 static void
 gst_shellint_module_render_overlay_init(GstRenderOverlayInterface *iface);
+static void
+gst_shellint_module_control_init(GstControlProviderInterface *iface);
 
 /* Register the type with all three interfaces */
 G_DEFINE_TYPE_WITH_CODE(GstShellintModule, gst_shellint_module,
@@ -129,7 +132,9 @@ G_DEFINE_TYPE_WITH_CODE(GstShellintModule, gst_shellint_module,
 	G_IMPLEMENT_INTERFACE(GST_TYPE_INPUT_HANDLER,
 		gst_shellint_module_input_handler_init)
 	G_IMPLEMENT_INTERFACE(GST_TYPE_RENDER_OVERLAY,
-		gst_shellint_module_render_overlay_init))
+		gst_shellint_module_render_overlay_init)
+	G_IMPLEMENT_INTERFACE(GST_TYPE_CONTROL_PROVIDER,
+		gst_shellint_module_control_init))
 
 /* ===== Color parsing ===== */
 
@@ -1153,6 +1158,156 @@ gst_shellint_module_init(GstShellintModule *self)
 	self->error_r = DEFAULT_ERROR_R;
 	self->error_g = DEFAULT_ERROR_G;
 	self->error_b = DEFAULT_ERROR_B;
+}
+
+/* ===== Control methods: shell.prompts, shell.last_output ===== */
+
+/*
+ * row_text:
+ *
+ * The text of signed row @row (negative rows are history), trailing
+ * blanks trimmed, or NULL once it has left the history.
+ */
+static gchar *
+row_text(
+	GstTerminal *term,
+	gint         row
+){
+	const GstLine *line;
+	gchar *text;
+
+	if (row == UNKNOWN_ROW)
+		return NULL;
+	line = gst_history_line(term, row);
+	if (line == NULL)
+		return NULL;
+	text = gst_line_to_string(line);
+	if (text != NULL)
+		g_strchomp(text);
+	return text;
+}
+
+static void
+m_shell_prompts(
+	GstControlServer     *server,
+	GstControlInvocation *inv,
+	gpointer              data
+){
+	g_autoptr(JsonBuilder) b = NULL;
+	GstShellintModule *self;
+	GstTerminal *term;
+	JsonObject *params;
+	gint64 limit;
+	gint first;
+	gint i;
+
+	(void)server;
+	self = GST_SHELLINT_MODULE(data);
+	params = gst_control_invocation_get_params(inv);
+	limit = json_object_get_int_member_with_default(params, "limit", 50);
+	limit = CLAMP(limit, 1, MAX_ZONES);
+	term = (GstTerminal *)gst_module_manager_get_terminal(gst_module_manager_get_default());
+	if (term == NULL || self->zones == NULL) {
+		gst_control_invocation_return_error_literal(inv, GST_CONTROL_ERROR_NOT_FOUND,
+			"no terminal");
+		return;
+	}
+
+	/* The newest @limit zones, oldest first. */
+	first = MAX(0, (gint)self->zones->len - (gint)limit);
+	b = json_builder_new();
+	json_builder_begin_object(b);
+	json_builder_set_member_name(b, "count");
+	json_builder_add_int_value(b, self->zones->len);
+	json_builder_set_member_name(b, "prompts");
+	json_builder_begin_array(b);
+	for (i = first; i < (gint)self->zones->len; i++) {
+		g_autofree gchar *text = NULL;
+		GstSemanticZone *zone;
+
+		zone = &g_array_index(self->zones, GstSemanticZone, i);
+		text = row_text(term, zone->command_row != UNKNOWN_ROW
+			? zone->command_row : zone->prompt_row);
+		json_builder_begin_object(b);
+		json_builder_set_member_name(b, "index");
+		json_builder_add_int_value(b, i);
+		json_builder_set_member_name(b, "row");
+		json_builder_add_int_value(b, zone->prompt_row);
+		json_builder_set_member_name(b, "command");
+		json_builder_add_string_value(b, text != NULL ? text : "");
+		json_builder_set_member_name(b, "finished");
+		json_builder_add_boolean_value(b, zone->end_row != UNKNOWN_ROW);
+		json_builder_set_member_name(b, "exit");
+		if (zone->end_row != UNKNOWN_ROW && zone->exit_code >= 0)
+			json_builder_add_int_value(b, zone->exit_code);
+		else
+			json_builder_add_null_value(b);
+		json_builder_end_object(b);
+	}
+	json_builder_end_array(b);
+	json_builder_end_object(b);
+	gst_control_invocation_return_value(inv, json_builder_get_root(b));
+}
+
+static void
+m_shell_last_output(
+	GstControlServer     *server,
+	GstControlInvocation *inv,
+	gpointer              data
+){
+	g_autoptr(JsonBuilder) b = NULL;
+	g_autofree gchar *text = NULL;
+	g_auto(GStrv) lines = NULL;
+	GstShellintModule *self;
+	GError *error;
+	gint saved;
+	guint i;
+
+	(void)server;
+	self = GST_SHELLINT_MODULE(data);
+	error = NULL;
+
+	/* The latest command, whatever prompt the user navigated to. */
+	saved = self->navigation_row;
+	self->navigation_row = UNKNOWN_ROW;
+	text = gst_shellint_module_dup_output(self, &error);
+	self->navigation_row = saved;
+	if (text == NULL) {
+		gst_control_invocation_return_gerror(inv, error);
+		g_error_free(error);
+		return;
+	}
+	lines = g_strsplit(text, "\n", -1);
+	b = json_builder_new();
+	json_builder_begin_object(b);
+	json_builder_set_member_name(b, "text");
+	json_builder_add_string_value(b, text);
+	json_builder_set_member_name(b, "lines");
+	json_builder_begin_array(b);
+	for (i = 0; lines[i] != NULL; i++)
+		json_builder_add_string_value(b, lines[i]);
+	json_builder_end_array(b);
+	json_builder_end_object(b);
+	gst_control_invocation_return_value(inv, json_builder_get_root(b));
+}
+
+static void
+gst_shellint_module_register_methods(
+	GstControlProvider *provider,
+	GstControlServer   *server
+){
+	gst_control_server_add_method(server, "shell.prompts",
+		"The prompts (OSC 133 zones), oldest first: command line, exit status",
+		"{limit?: int (50)}", m_shell_prompts, provider, NULL);
+	gst_control_server_add_method(server, "shell.last_output",
+		"The output of the last finished command (as copy-command-output copies it)",
+		"{}", m_shell_last_output, provider, NULL);
+}
+
+static void
+gst_shellint_module_control_init(GstControlProviderInterface *iface)
+{
+	iface->register_methods = gst_shellint_module_register_methods;
 }
 
 /* ===== Module entry point ===== */

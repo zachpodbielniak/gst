@@ -49,6 +49,12 @@ cursor:
 selection:
   word_delimiters: " `'\"()[]{}|"
 
+
+# Control socket: gstctl (and any script) drives this terminal over
+# $XDG_RUNTIME_DIR/gst/<pid>-XXXXXX/control.sock. See docs/control.org.
+control:
+  enabled: true      # false: no socket (same as --no-control)
+  # name: work       # gstctl -i work (letters, digits, '-', '_', '.')
 keybinds:
   "Ctrl+Shift+c": clipboard_copy
   "Ctrl+Shift+v": clipboard_paste

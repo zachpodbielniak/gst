@@ -40,6 +40,12 @@ modules:
 
 The value is clamped to 0-100. A report that is OSC 9;4 but has a bad state or a bad value is ignored and the title stays as it is. Any other OSC 9 body is not handled here.
 
+** Control Socket
+:PROPERTIES:
+:CUSTOM_ID: control-socket
+:END:
+While active, the module adds =progress.get= to the [[file:../control.org][control socket]]: ={active, state, name, value}= (state 0 none, 1 normal, 2 error, 3 indeterminate, 4 paused; value 0-100 or null). =gstctl progress= prints it. The =progress= event topic is emitted by the core for every OSC 9;4, whether this module is on or not.
+
 ** Source Files
 :PROPERTIES:
 :CUSTOM_ID: source-files
