@@ -4,22 +4,35 @@
 
 GST (GObject Simple Terminal) is a GObject-based terminal emulator reimplementing st (suckless terminal) with a modular plugin architecture. The project replaces st's patch system with GModule-based extensibility.
 
+## Hard Rules
+
+- Behaviour changes come with tests and the matching `docs/*.org` update in the **same commit**. A change without both is not done and must not be merged.
+- The `/gst` agent skill (`skills/gst/`, see `docs/skill.org`) is documentation too: a change to behaviour, config keys, modules, `gstctl` commands, control methods, build flags or packages updates the matching `skills/gst/references/*.md` (or `SKILL.md`, a template) in the **same commit**. `make test` checks its structure and its examples.
+- Zero warnings on every target (`make clean all`, `make test`, `make BUILD_GIR=1 gir`, `make LRG_BACKEND=1`, `make MCP=1 WEBVIEW=1`). Fix the code, never the flags.
+- New public symbols carry GIR annotations; new modules get a doc in `docs/modules/` and a config section in `data/default-config.yaml` and `data/all-modules.yaml`.
+- Work in a worktree under `trees/`; Conventional Commits; versioning and tagging follow the Versioning section below.
+- Fedora build packages: `make check-deps`. Never install host packages without asking.
+
 ## Build Commands
 
 ```bash
-make              # Build everything
+make              # Build everything (lib, gst, gstctl, modules)
 make DEBUG=1      # Debug build with symbols
 make LRG_BACKEND=1 # Build with the libregnum (LRG) 2D backend (--lrg)
 make test         # Run GTest suite
 make clean        # Clean build artifacts
 ```
 
+## Control Socket and gstctl
+
+`src/control/` is the scripting interface (`GstControlServer`, the core methods, `GstControlClient`, `GstControlProvider`), started by `main.c` when `control.enabled` (the default). `tools/gstctl/gstctl.c` is the client binary (built by `make`, tested by `tests/test-control.c` and `tests/test-gstctl.c`). A behaviour or config change that a user can reach through the socket updates `docs/control.org` (and `docs/gstctl.org` / `data/gstctl.1` for new commands) and `skills/gst/references/{control-protocol,gstctl}.md` in the same commit. Keep `gstctl help --names` exact: it lists the commands and is checked by tests. The control headers stay out of `gst.h` (json-glib, which a crispy-compiled C config does not have). The control socket is independent of `MCP=1`; the mcp module and the control methods share their screen/process/screenshot logic through `src/util/gst-introspect.{c,h}`.
+
 ## Versioning
 
-The version lives in `config.mk` (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_MICRO`) and every release on master carries an annotated tag `v<MAJOR>.<MINOR>.<MICRO>` (e.g. `v0.4.11`) on the commit that sets it.
+The version lives in `config.mk` (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_MICRO`); the generated `src/gst-version.h`, the shared library file name and the man page headers (`data/gst.1`, `data/gstctl.1`, update them in the same commit) follow it. Every release on master carries an annotated tag `v<MAJOR>.<MINOR>.<MICRO>` (e.g. `v0.4.11`) on a commit whose `config.mk` sets that version. (`latest` is CI's rolling AppImage tag; never use it for a release.)
 
 - **Micro** (+1): every change landing on master that changes what is built: bug fixes, patches, small features, options, polish (`fix`, `perf`, small `feat`, `refactor`, `build`). Changes that touch only docs, tests or tooling (`docs`, `test`, `ci`, `chore`) do not bump; they ride with the next release.
-- **Minor** (+1, micro back to 0): a major feature (a new backend, a new subsystem, a roadmap phase) or anything that breaks compatibility with earlier versions (config keys, keybind/action names, module API or hook points, GIR API).
+- **Minor** (+1, micro back to 0): a major feature (a new backend, a new subsystem, a roadmap phase) or anything that breaks compatibility with earlier versions (config keys, keybind/action names, module API or hook points, control methods or `gstctl` commands, GIR API).
 - **Major**: never bumped without asking the user first.
 - `GIR_VERSION` is derived from `VERSION_MAJOR.VERSION_MINOR` and the `libgst.so` soname from `VERSION_MAJOR`, so a minor bump changes the `GstTerm` GIR version and a major bump changes the soname; keep that in mind when deciding the kind of bump.
 
@@ -30,8 +43,8 @@ One bump per landing, the highest kind it contains: an integration that merges s
 
   ```bash
   git merge --no-ff --no-commit feat/x     # resolve conflicts if any
-  $EDITOR config.mk                        # bump VERSION_MINOR or VERSION_MICRO
-  make clean all && make test              # zero warnings, all tests pass
+  $EDITOR config.mk data/gst.1 data/gstctl.1  # bump VERSION_MINOR or VERSION_MICRO
+  make clean all && make test              # the release gate below, zero warnings
   git commit                               # merge message names the new version
   git tag -a v0.5.0 -m 'v0.5.0'
   git push origin master v0.5.0
@@ -39,7 +52,24 @@ One bump per landing, the highest kind it contains: an integration that merges s
 
   Fast-forward merges have no commit to hold the bump; use `--no-ff`. A merge that lands only docs/tests may fast-forward and is not tagged.
 - **Working directly on master**: bump `config.mk` in the change's own commit (or, for a run of commits, in the last one), then tag that commit and push it with the tag. Do not push unless asked, except that a version bump is always pushed with its tag.
-- Tag only a commit whose `config.mk` matches the tag, after its build and tests pass; never move or delete a pushed tag; a broken release is fixed by the next micro.
+- **Several branches released as one version** (e.g. a minor made of many features): use an integration branch `release/vX.Y.Z` in `trees/release-vX.Y.Z`. Each feature worktree branches from it and merges back with `--no-ff` and **no** version change. Only the final `--no-ff` merge of the integration branch into master bumps, tags and pushes (as above). Delete the integration branch and its worktrees after the tag is pushed.
+- Tag only a commit whose `config.mk` matches the tag, after its build and tests pass with zero warnings; never move or delete a pushed tag; a broken release is fixed by the next micro.
+
+### Release Gate
+
+Before tagging, all of these pass with zero warnings:
+
+```bash
+make clean all && make test && make BUILD_GIR=1 gir
+make clean && make LRG_BACKEND=1
+make clean && make MCP=1 WEBVIEW=1 && make MCP=1 WEBVIEW=1 test
+```
+
+The long opt-in run, `make ASAN=1 DEBUG=1 test`, happens after the tag is pushed; every fix it needs lands as its own micro (`v0.5.1`, `v0.5.2`, ...), each tagged and pushed.
+
+### Version Touch Points
+
+A bump edits, in the same commit: `config.mk` (`VERSION_MAJOR`/`MINOR`/`MICRO`) and the `.TH` headers of `data/gst.1` and `data/gstctl.1`. Everything else follows automatically: `src/gst-version.h`, the `libgst.so.<VERSION>` file name and, on minor/major bumps, the `GstTerm-<MAJOR>.<MINOR>` GIR namespace. Name breaking changes in the merge commit message (`feat!:` or a `BREAKING CHANGE:` footer).
 
 ## Directory Structure
 
@@ -48,9 +78,14 @@ One bump per landing, the highest kind it contains: an integration that merges s
 - `src/window/` - Windowing (abstract GstWindow; X11, Wayland, and LRG/graylib windows)
 - `src/config/` - YAML configuration (GstConfig, GstColorScheme)
 - `src/module/` - Module system (GstModule, GstModuleManager)
+- `src/control/` - Control socket (GstControlServer, core methods, GstControlClient, GstControlProvider)
+- `src/util/` - Helpers (runtime directory, introspection shared by control + mcp, base64, utf8)
 - `src/boxed/` - Boxed types (GstGlyph, GstCursor)
 - `src/interfaces/` - Module hook interfaces
 - `modules/` - Built-in modules (scrollback, transparency, etc.)
+- `tools/gstctl/` - The gstctl control-socket client
+- `tools/gst-mcp/` - The MCP stdio relay
+- `skills/gst/` - The /gst agent skill
 - `deps/yaml-glib/` - YAML parsing submodule
 
 ## Code Style
